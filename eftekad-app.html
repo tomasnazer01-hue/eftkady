@@ -2903,7 +2903,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v343</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v344</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3189,7 +3189,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v343</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v344</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -10376,7 +10376,7 @@ function fillParentMessage(text, r){
     .replace(/\{اسم_الخادم\}/g, myServantSign())
     .replace(/\{اسم_ولي_الأمر\}/g, r.type==="self" ? firstName(r.child.name||"") : parentFirst);
   t = t.replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (m,a,b)=> r.child.gender==="female" ? b : r.child.gender==="male" ? a : a+"/"+b);
-  t = fillTemplate(t, r.child);
+  t = genderFit(fillTemplate(t, r.child), r.child);
   return t.replace(/[ \t]{2,}/g, " ").replace(/ +\n/g, "\n").trim();
 }
 function pickParentTemplateText(list, mode, idx){
@@ -10535,13 +10535,34 @@ const GENDER_PAIRS = [ // [مذكر, مؤنث]
   ["عايز","عايزة"],["محتاج","محتاجة"],["فاكر","فاكرة"],["مشغول","مشغولة"],["مبسوط","مبسوطة"],["متأكد","متأكدة"],["حابب","حابة"],["جاهز","جاهزة"],["صاحبك","صاحبتك"],["تكمّل","تكمّلي"],["تكمل","تكملي"],["تسجّل","تسجّلي"],["تسجل","تسجلي"],["تدخل","تدخلي"],["تبعت","تبعتي"],["تحضر","تحضري"],["تعمل","تعملي"],["تقول","تقولي"],["تفتح","تفتحي"],["تساعد","تساعدي"],["تبعتلنا","تبعتيلنا"],["تنزل","تنزلي"],["تكتب","تكتبي"],["تيجي","تيجي"]
 ];
 const AR_L = "\u0621-\u063A\u0641-\u064A\u064B-\u0652";
-function genderizeAr(text, g){ // g: "m" للزوج | "f" للزوجة
+function genderizeAr(text, g, list){ // g: "m" للزوج | "f" للزوجة
   if(!text || (g!=="m" && g!=="f")) return text;
   const from = g==="f" ? 0 : 1, to = g==="f" ? 1 : 0;
-  const pairs = GENDER_PAIRS.filter(p=>p[0]!==p[1]).slice().sort((a,b)=>b[from].length-a[from].length);
+  const pairs = (list||GENDER_PAIRS).filter(p=>p[0]!==p[1]).slice().sort((a,b)=>b[from].length-a[from].length);
   const map = new Map(pairs.map(p=>[p[from], p[to]]));
   const re = new RegExp("(^|[^"+AR_L+"])((?:و|ف)?)("+pairs.map(p=>p[from].replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")(?![" + AR_L + "])","g");
   return text.replace(re, (m, pre, px, w)=>pre + px + (map.get(w)||w));
+}
+// v344: كلمات بتوصف "الطفل/المخدوم" بصيغة الغايب (هو/هي) — الرسالة تتظبط حسب جنسه (ولد = مذكر، بنت = مؤنث) في الاتجاهين.
+// ملاحظة: مفيش كلمات ملتبسة (زي "ليه" = لماذا، "فيه"، "منه") ولا ضمير "لأنها" لأنه ممكن يرجع على الكنيسة.
+const CHILD_PAIRS = [
+  ["ابنك","بنتك"],["ابننا","بنتنا"],["ابنكم","بنتكم"],["ولدك","بنتك"],["الولد","البنت"],["ولد","بنت"],["الصغير","الصغيرة"],["الغالي","الغالية"],["العزيز","العزيزة"],
+  ["يحفظه","يحفظها"],["يباركه","يباركها"],["يرعاه","يرعاها"],["يحميه","يحميها"],["يسنده","يسندها"],["يشفيه","يشفيها"],["ينمّيه","ينمّيها"],["ينميه","ينميها"],["يفرحه","يفرحها"],["يقويه","يقويها"],["يعوضه","يعوضها"],["يكمله","يكملها"],["يبارك فيه","يبارك فيها"],
+  ["حياته","حياتها"],["قلبه","قلبها"],["صحته","صحتها"],["اسمه","اسمها"],["شخصيته","شخصيتها"],["مستقبله","مستقبلها"],["دراسته","دراستها"],["نجاحه","نجاحها"],["تعبه","تعبها"],["غيابه","غيابها"],["حضوره","حضورها"],["صلاته","صلاتها"],["أخلاقه","أخلاقها"],
+  ["غايب","غايبة"],["ناجح","ناجحة"],["شاطر","شاطرة"],["متفوق","متفوقة"],["مجتهد","مجتهدة"],["منتظم","منتظمة"],["مواظب","مواظبة"]
+];
+// بيطبّق الصيغة حسب نوع الخدمة: ابتدائي = أهل الطفل بيتخاطبوا (أستاذ/أستاذة ما بتتغيرش) فبنغيّر كلام الغايب بس؛
+// إعدادي/ثانوي = المخدوم نفسه بيتخاطب فبنغيّر كلام المخاطب + الغايب. متزوجين ليهم مسار تاني.
+function genderFit(text, c){
+  try{
+    if(!text || !c || isFamilyRecord(c)) return text;
+    const g = c.gender==="female" ? "f" : c.gender==="male" ? "m" : "";
+    if(!g) return text;
+    const svc = c.service || myService || "";
+    if(svc==="متزوجين") return text;
+    const base = genderizeAr(text, g, CHILD_PAIRS);
+    return (svc==="إعدادي" || svc==="ثانوي") ? genderizeAr(base, g) : base;
+  }catch(_){ return text; }
 }
 function bdayMsgFor(p){ // v303: تهنئة عيد الميلاد بنوع الشخص (بنت = مؤنث، ولد = مذكر)
   const t = fillTemplate(vpick("birthday",birthdayMessage), p);
@@ -18397,7 +18418,7 @@ function renderSendCard(){
   } else {
     const tpl = pickTemplate();
     window._currentSendTemplate = tpl || null;
-    msg = fillTemplate(tpl?.text||"", c);
+    msg = genderFit(fillTemplate(tpl?.text||"", c), c);
     img = pickMessageImage();
   }
   window._currentSendImage = img;
@@ -24961,7 +24982,7 @@ function renderPriorityList(){
     if(!c.phone){ toast("مفيش رقم للشخص ده"); return; }
     if(wasRecentlySent(c) && !confirm(`${c.name} اتبعتله رسالة من ${sentRecentlyLabel(c)}. تبعت تاني؟`)) return;
     const tpl = pickTemplate();
-    const msg = fillTemplate(tpl?.text || msgTplV("quickDefault"), c);
+    const msg = genderFit(fillTemplate(tpl?.text || msgTplV("quickDefault"), c), c);
     window.open(waLink(c.phone, msg), "_blank");      // الأول عشان المتصفح ما يمنعش الفتح
     try{
       await updateDoc(doc(db,"contacts",c.id), {sent:true, sentAt: serverTimestamp(), lastSentMessage: msg, lastSentMessageAt: serverTimestamp()});
@@ -30245,7 +30266,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "343"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "344"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
