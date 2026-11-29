@@ -2903,7 +2903,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v341</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v342</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3189,7 +3189,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v341</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v342</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -3640,6 +3640,19 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <div style="overflow-x:auto" id="aftPreview"></div>
           <div style="height:10px"></div>
           <button class="btn btn-outline btn-block" id="btnAftExport" style="display:none">⬇ تصدير لإكسيل</button>
+        </div>
+
+        <div class="card" id="absTabCard">
+          <h2 style="margin:0 0 4px">🚫 الغائبين</h2>
+          <p class="muted" style="margin:0 0 8px;font-size:12px">اللي ما حضروش آخر مرة في الميعاد المختار فوق. فلتر بالخادم أو "خدمتي أنا" أو المجموعة، وابعت رسالة افتقاد للمحددين.</p>
+          <div id="absTabFilters"></div>
+          <div class="row" style="justify-content:space-between;margin:8px 0">
+            <span id="absTabCount" style="font-weight:700"></span>
+            <label class="row" style="gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" id="chkAbsTabAll" style="width:auto" /> تحديد الكل</label>
+          </div>
+          <div id="absTabList"></div>
+          <div style="height:10px"></div>
+          <button class="btn btn-maroon btn-block" id="btnSendAbsTab">📨 إرسال رسالة افتقاد للمحددين</button>
         </div>
 
         <div class="card">
@@ -25029,8 +25042,62 @@ document.getElementById("rpFilterBox").addEventListener("change", (e)=>{
   else return;
   renderReportTab();
 });
+// v342: خانة "الغائبين" — اللي ما حضروش آخر مرة + فلتر (خدمتي أنا / خادم / مجموعات) + إرسال افتقاد
+const absTab = {mine:false, servant:"", groups:new Set(), sel:new Set()};
+function absTabRows(){
+  if(!reportMeetingId) return [];
+  const rows = computeCommitmentReport(reportMeetingId);
+  if(!rows.length || rows[0].totalSessions===0) return [];
+  return rows.filter(r=>!r.attendedLast).filter(r=>{
+    const c = r.contact;
+    if(absTab.mine && c.assignedTo!==myUid) return false;
+    if(absTab.servant==="none" ? !!c.assignedTo : (absTab.servant && c.assignedTo!==absTab.servant)) return false;
+    if(absTab.groups.size && !absTab.groups.has(c.group)) return false;
+    return true;
+  });
+}
+function renderAbsTab(){
+  const fbox = document.getElementById("absTabFilters"), list = document.getElementById("absTabList"); if(!fbox||!list) return;
+  const gs = groups.filter(g=>!g.special), svs = [...churchServants].filter(sv=>sv.status!=="pending").sort((a,b)=>servantCmp(a,b));
+  const sig = JSON.stringify([gs.map(g=>g.id+g.name), svs.map(v=>v.id), absTab.mine, absTab.servant, [...absTab.groups]]);
+  if(fbox.dataset.sig!==sig){
+    fbox.dataset.sig = sig;
+    const sel = "width:100%;padding:8px;border:1px solid var(--line);border-radius:10px;font:inherit;margin-top:8px";
+    fbox.innerHTML = `<div class="row wrap" style="gap:6px"><button class="chip ${absTab.mine?'active':''}" data-abs-mine="1">👤 خدمتي أنا</button></div>
+      <select id="absTabServant" style="${sel}"><option value="">👥 كل الخدام</option><option value="none" ${absTab.servant==="none"?"selected":""}>— من غير خادم —</option>${svs.map(v=>`<option value="${v.id}" ${absTab.servant===v.id?"selected":""}>${cardEsc(v.name||v.email||"")}</option>`).join("")}</select>
+      <div class="row wrap" style="gap:6px;margin-top:8px"><button class="chip ${absTab.groups.size===0?'active':''}" data-abs-g="all">كل المجموعات</button>${gs.map(g=>`<button class="chip ${absTab.groups.has(g.id)?'active':''}" data-abs-g="${g.id}">${cardEsc(g.name)}</button>`).join("")}</div>`;
+  }
+  const rows = absTabRows();
+  document.getElementById("absTabCount").textContent = reportMeetingId ? `الغائبين: ${rows.length}` : "";
+  list.innerHTML = !reportMeetingId ? `<div class="muted">اختار ميعاد من فوق الأول</div>` : rows.length===0 ? `<div class="muted">مفيش غائبين بالفلتر ده 🎉</div>` : rows.map(r=>`
+    <div class="list-item">
+      <input type="checkbox" class="chkAbsTab" data-id="${r.contact.id}" ${absTab.sel.has(r.contact.id)?"checked":""} style="width:auto" />
+      ${avatarHTML(r.contact.name, r.contact.photoUrl)}
+      <div class="grow">
+        <div class="item-name">${cardEsc(r.contact.name)} ${r.streak>=3?'🏠':''}</div>
+        <div class="item-sub">حضر ${r.attendedCount}/${r.totalSessions} (${r.percentage}%) ${r.streak>0?`· غايب آخر ${r.streak}`:''}${r.contact.assignedToName?` · 👤 ${cardEsc(r.contact.assignedToName)}`:''}</div>
+      </div>
+      <a href="tel:+${normalizeDigits(r.contact.phone)}" onclick="markCallVisited('${r.contact.id}')" title="اتصال" style="flex:0 0 auto;width:30px;height:30px;border-radius:50%;background:var(--sage-soft);color:var(--sage);display:flex;align-items:center;justify-content:center;text-decoration:none">📞</a>
+    </div>`).join("");
+}
+document.getElementById("absTabFilters").addEventListener("click", (e)=>{
+  if(e.target.closest("[data-abs-mine]")){ absTab.mine = !absTab.mine; renderAbsTab(); return; }
+  const b = e.target.closest("[data-abs-g]"); if(!b) return;
+  const g = b.dataset.absG; if(g==="all") absTab.groups.clear(); else if(absTab.groups.has(g)) absTab.groups.delete(g); else absTab.groups.add(g);
+  renderAbsTab();
+});
+document.getElementById("absTabFilters").addEventListener("change", (e)=>{ if(e.target.id==="absTabServant"){ absTab.servant = e.target.value; renderAbsTab(); } });
+document.getElementById("absTabList").addEventListener("change", (e)=>{ const k = e.target.closest(".chkAbsTab"); if(!k) return; if(k.checked) absTab.sel.add(k.dataset.id); else absTab.sel.delete(k.dataset.id); });
+document.getElementById("chkAbsTabAll").addEventListener("change", (e)=>{ absTabRows().forEach(r=>{ if(e.target.checked) absTab.sel.add(r.contact.id); else absTab.sel.delete(r.contact.id); }); renderAbsTab(); });
+document.getElementById("btnSendAbsTab").addEventListener("click", ()=>{
+  const vis = new Set(absTabRows().map(r=>r.contact.id));
+  const ids = [...absTab.sel].filter(id=>vis.has(id));
+  if(ids.length===0){ toast("حدد شخص واحد على الأقل من الغائبين"); return; }
+  selectedIds = new Set(ids); sendQueue = ids; absTab.sel.clear(); startSending();
+});
 function renderReportTab(){
   try{ rpRenderFilterBar(); }catch(_){}
+  try{ renderAbsTab(); }catch(_){}
   const attendedEl = document.getElementById("attendedReportList");
   const notAttendedEl = document.getElementById("reportList");
   const chartEl = document.getElementById("reportTrendChart");
@@ -25346,8 +25413,9 @@ document.getElementById("btnMyDataSave").addEventListener("click", async ()=>{
     cardByTitle(atabReport,"تقرير الالتزام (ميعاد واحد)"),
     cardByTitle(atabReport,"تقرير بفترة زمنية"),
     cardByTitle(atabReport,"تقرير مفصّل"),
-    document.getElementById("weeklyAfeqadReportCard")
-  ], ["✅ ميعاد واحد","📅 فترة زمنية","📋 جدول تفصيلي","🕊️ الافتقاد الأسبوعي"]);
+    document.getElementById("weeklyAfeqadReportCard"),
+    document.getElementById("absTabCard")
+  ], ["✅ ميعاد واحد","📅 فترة زمنية","📋 جدول تفصيلي","🕊️ الافتقاد الأسبوعي","🚫 الغائبين"]);
   // الخدام: ٣ تقارير → تقرير واحد بتابات
   const srvScope = document.getElementById("servantReportMeetingSelect")?.closest("div[id^='atab'], section, .tab-pane") || document;
   makeCardTabs([
@@ -30149,7 +30217,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "341"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "342"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
