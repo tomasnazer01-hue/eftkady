@@ -2903,7 +2903,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v345</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v346</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3189,7 +3189,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v345</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v346</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -11823,13 +11823,13 @@ function waKOpen(only){
   if(waK.running) waKRender(); else waKRefresh();
 }
 // 🛡️ v314 — حماية رقم الواتساب من الحظر: فاصل عشوائي بين الرسايل + حد للساعة واليوم (العدّاد على الجهاز)
-const WAG_DEF = {breakEvery:25, breakMin:15, perHour:0, perDay:40};
+const WAG_DEF = {breakEvery:25, breakMin:15, perHour:0, perDay:60};
 const WAG_KEY = "waGuardLog_v1";
 let wagMem = [], wagNext = 0, wagTimer = null;
 try{ wagNext = +localStorage.getItem(WAG_KEY+"_next") || 0; }catch(_){}
 function wagCfg(){
   const o = {...WAG_DEF};
-  try{ const s = msgOv["waguard:"+(myService||"")]; if(s){ const p = JSON.parse(s); ["breakEvery","breakMin","perHour","perDay"].forEach(k=>{ const n = +p[k]; if(isFinite(n) && n>=0) o[k] = n; }); } }catch(_){}
+  try{ const s = msgOv["waguard:"+(myService||"")]; if(s){ const p = JSON.parse(s); ["breakEvery","breakMin","perHour","perDay"].forEach(k=>{ const n = +p[k]; if(isFinite(n) && n>=0) o[k] = n; }); if(+p.perDay===40) o.perDay = 60; /* 40 = القيمة القديمة المحفوظة تلقائي، بقت 60 */ } }catch(_){}
   return o;
 }
 function wagLog(){
@@ -30301,7 +30301,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "345"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "346"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
