@@ -2903,7 +2903,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v340</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v341</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3189,7 +3189,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v340</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v341</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -3645,6 +3645,11 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
         <div class="card">
           <h2>📈 اتجاه الحضور آخر الجلسات</h2>
           <div id="reportTrendChart"></div>
+        </div>
+
+        <div class="card" id="rpFilterCard">
+          <div class="muted" style="font-size:12px;margin-bottom:6px">🎛️ فلاتر القايمتين (الحضروا / ما حضروش)</div>
+          <div id="rpFilterBox"></div>
         </div>
 
         <div class="card">
@@ -24988,7 +24993,44 @@ document.getElementById("btnClearScheduleFollowUp").addEventListener("click", as
   }catch(err){ console.error(err); toast("تعذر الإلغاء"); }
 });
 
+// v341: فلاتر قايمتي "حضروا / ما حضروش آخر مرة": مجموعة (أكتر من واحدة) + الخادم المسؤول + عدد مرات الغياب المتتالي
+const rpFilter = {groups:new Set(), servant:"", minStreak:0};
+function rpFilterRows(rows){
+  return rows.filter(r=>{
+    const c = r.contact;
+    if(rpFilter.groups.size && !rpFilter.groups.has(c.group)) return false;
+    if(rpFilter.servant==="none" ? !!c.assignedTo : (rpFilter.servant && c.assignedTo!==rpFilter.servant)) return false;
+    return true;
+  });
+}
+function rpRenderFilterBar(){
+  const box = document.getElementById("rpFilterBox"); if(!box) return;
+  const gs = groups.filter(g=>!g.special);
+  const svs = [...churchServants].filter(sv=>sv.status!=="pending").sort((a,b)=>servantCmp(a,b));
+  const sig = JSON.stringify([gs.map(g=>g.id+g.name), svs.map(v=>v.id), [...rpFilter.groups], rpFilter.servant, rpFilter.minStreak]);
+  if(box.dataset.sig===sig) return; box.dataset.sig = sig;
+  const sel = "width:100%;padding:8px;border:1px solid var(--line);border-radius:10px;font:inherit;margin-top:8px";
+  box.innerHTML = `<div class="row wrap" style="gap:6px">
+      <button class="chip ${rpFilter.groups.size===0?'active':''}" data-rpg="all">الكل</button>
+      ${gs.map(g=>`<button class="chip ${rpFilter.groups.has(g.id)?'active':''}" data-rpg="${g.id}">${cardEsc(g.name)}</button>`).join("")}
+    </div>
+    <select id="rpServant" style="${sel}"><option value="">👤 كل الخدام</option><option value="none" ${rpFilter.servant==="none"?"selected":""}>— من غير خادم —</option>${svs.map(v=>`<option value="${v.id}" ${rpFilter.servant===v.id?"selected":""}>${cardEsc(v.name||v.email||"")}</option>`).join("")}</select>
+    <select id="rpStreak" style="${sel}">${[[0,"⏳ الغياب: أي عدد"],[1,"غايب مرة أو أكتر"],[2,"غايب مرتين ورا بعض أو أكتر"],[3,"غايب 3 مرات ورا بعض أو أكتر"],[4,"غايب 4 مرات أو أكتر"]].map(([v,l])=>`<option value="${v}" ${rpFilter.minStreak===v?"selected":""}>${l}</option>`).join("")}</select>`;
+}
+document.getElementById("rpFilterBox").addEventListener("click", (e)=>{
+  const b = e.target.closest("[data-rpg]"); if(!b) return;
+  const g = b.dataset.rpg;
+  if(g==="all") rpFilter.groups.clear(); else if(rpFilter.groups.has(g)) rpFilter.groups.delete(g); else rpFilter.groups.add(g);
+  renderReportTab();
+});
+document.getElementById("rpFilterBox").addEventListener("change", (e)=>{
+  if(e.target.id==="rpServant") rpFilter.servant = e.target.value;
+  else if(e.target.id==="rpStreak") rpFilter.minStreak = +e.target.value || 0;
+  else return;
+  renderReportTab();
+});
 function renderReportTab(){
+  try{ rpRenderFilterBar(); }catch(_){}
   const attendedEl = document.getElementById("attendedReportList");
   const notAttendedEl = document.getElementById("reportList");
   const chartEl = document.getElementById("reportTrendChart");
@@ -25017,8 +25059,8 @@ function renderReportTab(){
   });
   chartEl.innerHTML = svgBarChartHTML(chartData, {height:130, color:"var(--teal)"});
 
-  const attendedRows = rows.filter(r=>r.attendedLast);
-  const notAttendedRows = rows.filter(r=>!r.attendedLast);
+  const attendedRows = rpFilterRows(rows.filter(r=>r.attendedLast));
+  const notAttendedRows = rpFilterRows(rows.filter(r=>!r.attendedLast)).filter(r=>(r.streak||0) >= rpFilter.minStreak);
 
   attendedEl.innerHTML = attendedRows.length===0 ? `<div class="muted">محدش حضر آخر مرة</div>` : attendedRows.map(r=>`
     <div class="list-item">
@@ -25055,13 +25097,13 @@ function renderReportTab(){
   });
 }
 document.getElementById("chkAttendedSelectAll").addEventListener("change", (e)=>{
-  const rows = computeCommitmentReport(reportMeetingId).filter(r=>r.attendedLast);
+  const rows = rpFilterRows(computeCommitmentReport(reportMeetingId).filter(r=>r.attendedLast));
   if(e.target.checked) rows.forEach(r=>attendedSelected.add(r.contact.id));
   else rows.forEach(r=>attendedSelected.delete(r.contact.id));
   renderReportTab();
 });
 document.getElementById("chkReportSelectAll").addEventListener("change", (e)=>{
-  const rows = computeCommitmentReport(reportMeetingId).filter(r=>!r.attendedLast);
+  const rows = rpFilterRows(computeCommitmentReport(reportMeetingId).filter(r=>!r.attendedLast)).filter(r=>(r.streak||0) >= rpFilter.minStreak);
   if(e.target.checked) rows.forEach(r=>reportSelected.add(r.contact.id));
   else rows.forEach(r=>reportSelected.delete(r.contact.id));
   renderReportTab();
@@ -30107,7 +30149,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "340"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "341"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
