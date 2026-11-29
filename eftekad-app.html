@@ -2903,7 +2903,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v344</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v345</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3189,7 +3189,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v344</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v345</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -10563,6 +10563,35 @@ function genderFit(text, c){
     const base = genderizeAr(text, g, CHILD_PAIRS);
     return (svc==="إعدادي" || svc==="ثانوي") ? genderizeAr(base, g) : base;
   }catch(_){ return text; }
+}
+// v345: لو نوع المخدوم (ولد/بنت) مش متحدد، نسأل قبل الإرسال ونحفظ الاختيار عليه
+const genderAskSkipped = new Set();
+function needsGenderAsk(c){
+  if(!c || isFamilyRecord(c) || genderAskSkipped.has(c.id)) return false;
+  if((c.service||myService||"")==="متزوجين") return false;
+  return c.gender!=="male" && c.gender!=="female";
+}
+function askContactGender(c){
+  return new Promise(resolve=>{
+    const ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;background:rgba(10,18,40,.72);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px";
+    ov.innerHTML = `<div style="background:#fff;border-radius:18px;padding:18px;max-width:380px;width:100%;text-align:center;direction:rtl;font-family:'Tajawal',sans-serif">
+      <div style="font-weight:800;font-size:16px;margin-bottom:6px">⚧ نوع المخدوم مش متحدد</div>
+      <div style="font-size:13.5px;margin-bottom:12px">اختار نوع <b>${cardEsc(c.name||"")}</b> عشان الرسالة تتبعت بالصيغة الصح، وهيتحفظ عليه.</div>
+      <div class="row" style="gap:8px;margin-bottom:8px"><button type="button" class="btn btn-primary grow" data-g="male">👦 ولد</button><button type="button" class="btn btn-primary grow" data-g="female">👧 بنت</button></div>
+      <button type="button" class="btn btn-outline btn-block btn-sm" data-g="none">ابعت من غير تحديد</button>
+      <button type="button" class="btn btn-ghost btn-block btn-sm" data-g="cancel" style="margin-top:6px">إلغاء</button></div>`;
+    ov.addEventListener("click", async (e)=>{
+      const b = e.target.closest("[data-g]"); if(!b) return;
+      const g = b.dataset.g; ov.remove();
+      if(g==="male"||g==="female"){
+        c.gender = g;
+        try{ await updateDoc(doc(db,"contacts",c.id), {gender:g}); toast("اتحفظ ✅"); }catch(err){ console.error(err); toast("اتطبّق للرسالة دي بس — تعذر الحفظ"); }
+      } else if(g==="none") genderAskSkipped.add(c.id);
+      resolve(g);
+    });
+    document.body.appendChild(ov);
+  });
 }
 function bdayMsgFor(p){ // v303: تهنئة عيد الميلاد بنوع الشخص (بنت = مؤنث، ولد = مذكر)
   const t = fillTemplate(vpick("birthday",birthdayMessage), p);
@@ -18409,6 +18438,11 @@ function renderSendCard(){
     sendIndex++; saveSendProgress(); renderSendCard(); return;
   }
   document.getElementById("sendProgress").textContent = `${sendIndex+1}/${sendQueue.length}`;
+  if(sendMode==="templates" && needsGenderAsk(c)){
+    const idx = sendIndex;
+    askContactGender(c).then(g=>{ if(g==="cancel"){ sendIndex++; saveSendProgress(); } if(sendIndex===idx || g==="cancel") renderSendCard(); });
+    return;
+  }
   let msg, img = null;
   window._currentSendTemplate = null;
   if(sendMode==="directlinks"){
@@ -24981,6 +25015,7 @@ function renderPriorityList(){
     const c = contacts.find(x=>x.id===b.dataset.waQuick); if(!c) return;
     if(!c.phone){ toast("مفيش رقم للشخص ده"); return; }
     if(wasRecentlySent(c) && !confirm(`${c.name} اتبعتله رسالة من ${sentRecentlyLabel(c)}. تبعت تاني؟`)) return;
+    if(needsGenderAsk(c)){ const g0 = await askContactGender(c); if(g0==="cancel") return; }
     const tpl = pickTemplate();
     const msg = genderFit(fillTemplate(tpl?.text || msgTplV("quickDefault"), c), c);
     window.open(waLink(c.phone, msg), "_blank");      // الأول عشان المتصفح ما يمنعش الفتح
@@ -30266,7 +30301,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "344"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "345"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
