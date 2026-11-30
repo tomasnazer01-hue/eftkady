@@ -2903,7 +2903,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v346</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v347</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3189,7 +3189,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v346</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v347</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -5057,6 +5057,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <summary style="font-weight:700;cursor:pointer;padding:6px 0">👤 بيانات الخدام</summary>
           <select id="rolesServantFilter" style="margin:8px 0;width:100%"><option value="all">🧸 كل المجموعات</option></select>
           <input type="search" id="rolesServantSearch" placeholder="🔍 ابحث باسم الخادم" style="margin-bottom:8px;width:100%" />
+          <button class="btn btn-gold btn-block btn-sm" id="btnExportServants" style="margin-bottom:8px">📥 تصدير بيانات الخدام (Excel)</button>
           <button class="btn btn-outline btn-block btn-sm" id="btnBulkGender" style="margin-bottom:8px">👥 تحديد النوع (أنكل / تاسوني) مرة واحدة</button>
           <div id="rolesCredBox" style="margin-bottom:10px"></div>
           <div id="rolesGradeChips" class="row wrap" style="margin-bottom:8px;display:none"></div>
@@ -16684,6 +16685,62 @@ function renderRolePermTable(){
     catch(err){ console.error(err); toast("تعذر — تأكد من الإنترنت"); }
   });
 }
+// v347: تصدير بيانات الخدام لإكسل — بفلتر الفصل/السنة (أكتر من واحد) وبعدد معيّن (أول N خادم)
+function svExportRows(grades, limit){
+  let list = [...churchServants].filter(sv=>sv.status!=="pending");
+  if(grades.size) list = list.filter(sv=> grades.has(sv.grade||"__none"));
+  list.sort((a,b)=>servantCmp(a,b));
+  if(limit>0) list = list.slice(0, limit);
+  const roleL = ROLE_LABELS || {};
+  return list.map(sv=>({
+    "الاسم": sv.rawName||sv.name||"",
+    "الفصل / السنة": sv.grade||"",
+    "الهاتف": sv.phone||"",
+    "الإيميل": sv.email||"",
+    "العنوان": sv.address||"",
+    "تاريخ الميلاد": sv.birthday||"",
+    "أب الاعتراف": sv.confessorName||"",
+    "النوع": sv.gender==="male" ? "خادم (أنكل)" : sv.gender==="female" ? "خادمة (تاسوني)" : "",
+    "الدور": roleL[sv.role]||roleL.servant||sv.role||"",
+    "عدد المخدومين المسؤول عنهم": contacts.filter(c=>c.assignedTo===sv.id).length
+  }));
+}
+document.getElementById("btnExportServants").addEventListener("click", ()=>{
+  const grades = new Set();
+  const ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(10,18,40,.72);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px";
+  const gl = hasGrades() ? [...stageGrades(), "__none"] : [];
+  const paint = ()=>{
+    const n = svExportRows(grades, +(ov.querySelector("#svxLimit")?.value||0)||0).length;
+    ov.innerHTML = `<div style="background:#fff;border-radius:18px;padding:16px;max-width:420px;width:100%;max-height:88vh;overflow:auto;direction:rtl;font-family:'Tajawal',sans-serif">
+      <div style="font-weight:800;font-size:16px;margin-bottom:8px">📥 تصدير بيانات الخدام</div>
+      ${gl.length ? `<div style="font-size:13px;margin-bottom:6px">الفصل / السنة <span class="muted">(سيبها فاضية = الكل)</span></div>
+      <div class="row wrap" style="gap:6px;margin-bottom:10px">${gl.map(g=>`<button type="button" class="chip ${grades.has(g)?"active":""}" data-svxg="${cardEsc(g)}">${g==="__none"?"من غير فصل":cardEsc(g)}</button>`).join("")}</div>` : ""}
+      <div style="font-size:13px;margin-bottom:6px">عدد الخدام <span class="muted">(سيبه فاضي = كلهم، أو اكتب رقم لأول عدد بالترتيب)</span></div>
+      <input type="number" min="1" id="svxLimit" value="${ov._limit||""}" placeholder="كل الخدام" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:10px;font:inherit;margin-bottom:10px" />
+      <div id="svxCount" style="font-weight:700;margin-bottom:10px">هيتصدّر: ${n} خادم</div>
+      <div class="row" style="gap:8px"><button type="button" class="btn btn-primary grow" id="svxGo">📥 تصدير</button><button type="button" class="btn btn-ghost grow" id="svxCancel">إلغاء</button></div></div>`;
+  };
+  ov.addEventListener("click", async (e)=>{
+    const g = e.target.closest("[data-svxg]");
+    if(g){ ov._limit = ov.querySelector("#svxLimit").value; const k = g.dataset.svxg; grades.has(k)?grades.delete(k):grades.add(k); paint(); return; }
+    if(e.target.id==="svxCancel" || e.target===ov){ ov.remove(); return; }
+    if(e.target.id==="svxGo"){
+      const lim = +(ov.querySelector("#svxLimit").value||0)||0;
+      const rows = svExportRows(grades, lim);
+      if(!rows.length){ toast("مفيش خدام بالفلتر ده"); return; }
+      try{ await xlsxReady; }catch(_){ toast("تعذر تحميل مكتبة الإكسل — تأكد من الإنترنت"); return; }
+      const ws = XLSX.utils.json_to_sheet(rows);
+      ws["!cols"] = [{wch:24},{wch:16},{wch:14},{wch:28},{wch:26},{wch:12},{wch:18},{wch:14},{wch:12},{wch:14}];
+      ws["!views"] = [{RTL:true}];
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "الخدام");
+      downloadWorkbook(wb, `بيانات_الخدام_${todayStr()}.xlsx`);
+      toast(`اتصدّر ${rows.length} خادم ✅`); ov.remove();
+    }
+  });
+  ov.addEventListener("input", (e)=>{ if(e.target.id==="svxLimit"){ const n = svExportRows(grades, +(e.target.value||0)||0).length; ov.querySelector("#svxCount").textContent = `هيتصدّر: ${n} خادم`; } });
+  paint(); document.body.appendChild(ov);
+});
 function renderRolesList(){
   renderRolePermTable();
   const wrap = document.getElementById("rolesList");
@@ -30301,7 +30358,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "346"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "347"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
