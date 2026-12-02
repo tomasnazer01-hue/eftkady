@@ -2903,7 +2903,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v347</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v348</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3189,7 +3189,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v347</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v348</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -11721,23 +11721,26 @@ function waKOptions(mode, kind){
   const defs = baseDefs.concat(WAK_ABSENT[mode]||[]), labels = baseLabels.concat(WAK_ABSENT_LABELS);
   const out = [];
   defs.forEach((t,i)=>{ if(msgOv[waKOvKey(mode, kind, i)+":del"]) return; const ov = msgOv[waKOvKey(mode, kind, i)]; const has = typeof ov==="string" && ov.trim();
-    out.push({v:"d:"+i, label:"✨ "+(labels[i]||("رسالة "+(i+1)))+(has?" ✏️":""), text: has ? ov : t}); });
+    out.push({v:"d:"+i, label:"✨ "+(labels[i]||("رسالة "+(i+1)))+(has?" ✏️":""), text: has ? ov : t, cat: i>=baseDefs.length ? "🚫 رسائل الغياب" : "✨ رسائل جاهزة"}); });
   let saved;
   if(mode==="married") saved = templates.filter(t=>t.spKind===kind || t.spKind==="both");
   else if(mode==="self") saved = templates.filter(t=>t.waMode==="self" && (!t.svc || t.svc===waKSvc) && (parentTplKind(t)===kind || parentTplKind(t)==="both"));
   else saved = parentTplList().filter(t=>{ const k = parentTplKind(t); return (k===kind || k==="both") && !t.spKind && !t.waMode && (!t.svc || t.svc==="ابتدائي"); });
-  saved.forEach(t=>out.push({v:"t:"+t.id, label:"💾 "+(t.text||"").replace(/\s+/g," ").slice(0,40), text:t.text||""}));
+  saved.forEach(t=>out.push({v:"t:"+t.id, label:"💾 "+(t.text||"").replace(/\s+/g," ").slice(0,40), text:t.text||"", cat:t.category||"عام"}));
+  // v348: كل رسايل قسم «الرسائل» تظهر هنا متقسّمة حسب الفئة (خدمة سرية / القداس / …)
+  const seen = new Set(saved.map(t=>t.id));
+  templates.filter(t=>!seen.has(t.id) && !t.spKind && !t.waMode && (t.text||"").trim()).forEach(t=>out.push({v:"t:"+t.id, label:"💬 "+(t.text||"").replace(/\s+/g," ").slice(0,40), text:t.text||"", cat:t.category||"عام", extra:true}));
   if(!out.length) out.push({v:"d:0", label:"✍️ رسالة فاضية", text:""});
   return out;
 }
 function waKBase(mode, kind){ const o = waKOptions(mode, kind); return (o.find(x=>x.v===waK.cur[waKSvc+":"+mode+":"+kind])||o[0]).text; }
 function waKFill(text, c, r){
-  if(r.mode==="parents") return fillParentMessage(text, r);
+  if(r.mode==="parents") return genderFit(fillParentMessage(text, r), c);
   const t0 = (text||"").replace(/\{اسم_الخادم\}/g, myServantSign());
   if(r.mode==="married") return fillSpouseMessage(t0.replace(/\{اسم_المستلم\}/g, firstName(r.name||"")), {type:r.type, family:c, name:r.name});
   let t = t0.replace(/\{اسم_الطفل_الأول\}|\{الاسم\}/g, firstName(c.name||""));
   t = t.replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (m,a,b)=> c.gender==="female" ? b : c.gender==="male" ? a : a+"/"+b);
-  return t.replace(/[ \t]{2,}/g, " ").replace(/ +\n/g, "\n").trim();
+  return genderFit(t.replace(/[ \t]{2,}/g, " ").replace(/ +\n/g, "\n").trim(), c);
 }
 function waKFillFilters(){
   populateGroupServantFilters("waKGroup","waKServant");
@@ -11929,7 +11932,7 @@ function waKRender(){
     <div style="display:flex;align-items:center;gap:8px;margin:6px 0 2px"><div style="font-weight:800;font-size:16px;flex:1">${gi} ${cardEsc(title)}</div><button type="button" id="waKEdit" title="تعديل بيانات المخدوم" style="${btn};background:#E7EEF9;color:#1B2A4A;padding:7px 10px">✏️</button></div>
     <div style="margin:8px 0;font-size:13px">هيتبعت لـ: <b>${r.label}</b> ${r.name && r.type!=="self" ? cardEsc(r.name)+" " : ""}<span dir="ltr">${cardEsc(r.phone)}</span></div>
     <div style="font-size:12px;color:#666;margin:4px 0">اختار الرسالة اللي عايزها تتبعت:</div>
-    <div id="waKList" style="display:flex;flex-direction:column;gap:6px;max-height:230px;overflow:auto;margin-bottom:8px">${opts.map(o=>`<div style="display:flex;gap:6px;align-items:stretch"><label style="display:flex;align-items:center;padding:0 4px"><input type="checkbox" data-r="${cardEsc(o.v)}" ${(waKRand[ck]||new Set()).has(o.v)?"checked":""} style="width:20px;height:20px"></label><button type="button" data-v="${cardEsc(o.v)}" style="flex:1;min-width:0;text-align:right;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;font:inherit;font-size:12.5px;cursor:pointer"><b>${cardEsc(o.label)}</b><div style="color:#666;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cardEsc((o.text||"").replace(/\s+/g," ").slice(0,70))}</div></button></div>`).join("")}</div>
+    <div id="waKList" style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto;margin-bottom:8px">${(()=>{ const g = []; opts.forEach(o=>{ const k = o.cat||"✨ رسائل جاهزة"; let x = g.find(y=>y.k===k); if(!x){ x = {k, l:[]}; g.push(x); } x.l.push(o); }); return g.map(x=>`<div style="font-weight:800;color:var(--gold);font-size:12.5px;margin:6px 2px 2px;padding-bottom:3px;border-bottom:1.5px solid var(--gold-soft)">${cardEsc(x.k)} <span class="muted" style="font-weight:600">(${x.l.length})</span></div>`+x.l.map(o=>`<div style="display:flex;gap:6px;align-items:stretch"><label style="display:flex;align-items:center;padding:0 4px"><input type="checkbox" data-r="${cardEsc(o.v)}" ${(waKRand[ck]||new Set()).has(o.v)?"checked":""} style="width:20px;height:20px"></label><button type="button" data-v="${cardEsc(o.v)}" style="flex:1;min-width:0;text-align:right;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;font:inherit;font-size:12.5px;cursor:pointer"><b>${cardEsc(o.label)}</b><div style="color:#666;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cardEsc((o.text||"").replace(/\s+/g," ").slice(0,70))}</div></button></div>`).join("")).join(""); })()}</div>
     <div id="waKRandNote" class="muted" style="font-size:12px;margin:-2px 0 8px"></div>
     <div style="display:none;gap:6px;align-items:center;margin-bottom:6px">
       <button type="button" id="waKMPrev" style="${btn};background:#E7EEF9;color:#1B2A4A;padding:8px 10px" title="الرسالة السابقة">▶</button>
@@ -11960,7 +11963,7 @@ function waKRender(){
   const $ = id=>box.querySelector("#"+id);
   $("waKEdit").onclick = ()=>{ runEditCtx = "wak"; openEditModal(c.id); };
   const sw = $("waKSw"), ta = $("waKMsg");
-  const load = ()=>{ sw.value = waK.cur[ck]; if(sw.value!==waK.cur[ck]){ sw.selectedIndex = 0; waK.cur[ck] = sw.value; } ta.value = waKFill(waKBase(mode, kind), c, r); };
+  const load = ()=>{ sw.value = waK.cur[ck]; if(sw.value!==waK.cur[ck]){ sw.selectedIndex = 0; waK.cur[ck] = sw.value; } const _o = opts.find(x=>x.v===waK.cur[ck]) || opts[0]; ta.value = waKFill(_o && _o.extra ? fillTemplate(_o.text||"", c) : waKBase(mode, kind), c, r); };
   if(!waK.cur[ck]) waK.cur[ck] = waKFromAbsent ? "d:"+waKBaseLen(mode, kind) : "d:0";
   // 🎲 توزيع عشوائي: لو معلّم على رسايل، كل مخدوم ياخد واحدة منهم (من غير تكرار قبل ما يخلصوا كلهم)
   const rset = waKRand[ck] || (waKRand[ck] = new Set());
@@ -30358,7 +30361,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "347"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "348"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
