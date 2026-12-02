@@ -2903,7 +2903,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v348</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v349</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3189,7 +3189,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v348</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v349</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -11906,6 +11906,7 @@ async function wagSave(root){
   try{ await saveMsgOvAll(); toast("اتحفظت حدود الإرسال ✅"); }
   catch(err){ if(old===undefined) delete msgOv[k]; else msgOv[k] = old; console.error(err); toast("تعذر الحفظ" + (err&&err.code ? " ("+err.code+")" : "")); }
 }
+let _waKKeepScroll = null; // v349: تعليم ✔ على رسالة بيعيد رسم الشاشة — نحافظ على مكان القايمة والصفحة
 function waKRender(){
   const box = document.getElementById("waKRun");
   if(waK.idx >= waK.queue.length){
@@ -11961,6 +11962,7 @@ function waKRender(){
       <button type="button" id="waKExit" style="${btn};background:#FBE4E4;color:#B23B3B;padding:6px 14px">✖ خروج</button>
     </div>`;
   const $ = id=>box.querySelector("#"+id);
+  if(_waKKeepScroll){ const ks = _waKKeepScroll; _waKKeepScroll = null; const l = box.querySelector("#waKList"); if(l) l.scrollTop = ks.list; const se = document.scrollingElement; if(se) se.scrollTop = ks.page; }
   $("waKEdit").onclick = ()=>{ runEditCtx = "wak"; openEditModal(c.id); };
   const sw = $("waKSw"), ta = $("waKMsg");
   const load = ()=>{ sw.value = waK.cur[ck]; if(sw.value!==waK.cur[ck]){ sw.selectedIndex = 0; waK.cur[ck] = sw.value; } const _o = opts.find(x=>x.v===waK.cur[ck]) || opts[0]; ta.value = waKFill(_o && _o.extra ? fillTemplate(_o.text||"", c) : waKBase(mode, kind), c, r); };
@@ -11977,7 +11979,7 @@ function waKRender(){
     }
   }
   box.querySelector("#waKRandNote").textContent = rset.size ? `🎲 توزيع عشوائي على ${rset.size} رسالة — كل مخدوم بياخد رسالة مختلفة` : "علّم ✔ على أكتر من رسالة علشان تتوزّع عشوائي على المخدومين";
-  box.querySelectorAll("#waKList [data-r]").forEach(i=>i.onchange = ()=>{ if(i.checked) rset.add(i.dataset.r); else rset.delete(i.dataset.r); waKBag[ck] = []; delete waKPick[key]; waKRender(); });
+  box.querySelectorAll("#waKList [data-r]").forEach(i=>i.onchange = ()=>{ if(i.checked) rset.add(i.dataset.r); else rset.delete(i.dataset.r); waKBag[ck] = []; delete waKPick[key]; const l = box.querySelector("#waKList"); _waKKeepScroll = {list: l ? l.scrollTop : 0, page: document.scrollingElement ? document.scrollingElement.scrollTop : 0}; waKRender(); });
   load();
   const first = firstName(r.name||"");
   wireShortcuts(box, ta, {
@@ -30361,7 +30363,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "348"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "349"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
