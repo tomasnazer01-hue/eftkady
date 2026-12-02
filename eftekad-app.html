@@ -2903,7 +2903,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v349</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v350</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3189,7 +3189,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v349</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v350</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -11870,12 +11870,24 @@ function wagBar(st, id){
   let msg = "";
   if(st.why==="day") msg = `🛑 وصلت حد النهارده (${c.perDay} رسالة). كمّل بكره عشان رقمك ما ياخدش حظر.`;
   else if(st.why==="hour") msg = `🛑 وصلت حد الساعة (${c.perHour}). تقدر تكمّل بعد <b data-wag-cd>${wagFmt(st.until-Date.now())}</b>`;
-  else if(st.why==="gap") msg = `☕ بريك بعد ${c.breakEvery} رسالة — كمّل بعد <b data-wag-cd>${wagFmt(st.until-Date.now())}</b> (حماية من الحظر)`;
+  else if(st.why==="gap") msg = `☕ بريك بعد ${c.breakEvery} رسالة — كمّل بعد <b data-wag-cd>${wagFmt(st.until-Date.now())}</b> (حماية من الحظر) <button type="button" data-wag-skip="1" style="margin-top:6px;display:block;padding:6px 12px;border-radius:9px;border:1px solid #c9a227;background:#fff;color:#8a6a00;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer">⏭️ تجاهل البريك</button>`;
   else if(warn) msg = "⚠️ قربت من الحد — خليك براحة";
   return `<div id="${id||"wagBar"}" style="background:${bg};border-radius:10px;padding:8px 10px;font-size:12.5px;margin:8px 0">📊 الساعة دي: <b>${st.hr}/${c.perHour||"∞"}</b> • النهارده: <b>${st.day}/${c.perDay||"∞"}</b>${msg?`<div style="margin-top:4px">${msg}</div>`:""}</div>`;
 }
 function wagBlocked(){ const st = wagState(); if(!st.until) return false; toast(st.why==="gap" ? "البريك شغال — استنى العدّاد ☕" : "وصلت حد الإرسال 🛑"); return true; }
+let wagRerender = null;
+// v350: زر «تجاهل البريك» — بيلغي البريك الجاري (حدّ الساعة/اليوم يفضل شغال)
+document.addEventListener("click", (e)=>{
+  const b = e.target.closest("[data-wag-skip]"); if(!b) return;
+  wagNext = 0;
+  try{ localStorage.setItem(WAG_KEY+"_next", "0"); localStorage.setItem(WAG_KEY+"_cnt", "0"); }catch(_){}
+  if(wagTimer){ clearInterval(wagTimer); wagTimer = null; }
+  toast("اتلغى البريك ✅");
+  const bs = document.getElementById("wagBarS"); if(bs) bs.outerHTML = wagBar(wagState(), "wagBarS");
+  if(typeof wagRerender==="function") wagRerender();
+});
 function wagWire(box, ids, rerender){
+  wagRerender = rerender;
   if(wagTimer){ clearInterval(wagTimer); wagTimer = null; }
   const st = wagState(); if(!st.until) return;
   ids.forEach(id=>{ const b = box.querySelector("#"+id); if(b){ b.disabled = true; b.style.opacity = ".45"; b.style.cursor = "not-allowed"; } });
@@ -30363,7 +30375,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "349"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "350"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
