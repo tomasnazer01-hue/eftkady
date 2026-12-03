@@ -2903,7 +2903,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v351</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v352</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3189,7 +3189,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v351</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v352</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -4197,6 +4197,8 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
       <div id="changeHistoryBox" style="display:none;margin-top:10px;max-height:260px;overflow-y:auto"></div>
       <div style="height:16px"></div>
       <button class="btn btn-primary btn-block" id="btnSaveEdit">حفظ</button>
+      <div style="height:10px"></div>
+      <button class="btn btn-outline btn-block" id="btnDeleteEdit" style="color:#B23B3B;border-color:#B23B3B">🗑️ حذف المخدوم</button>
     </div>
   </div>
 
@@ -14074,6 +14076,21 @@ function updateEditHomeServants(){
 }
 document.getElementById("btnViewTimeline").addEventListener("click", ()=>{
   if(editingId) openTimelineModal(editingId);
+});
+document.getElementById("btnDeleteEdit").addEventListener("click", async ()=>{
+  if(!editingId) return;
+  const c = contacts.find(x=>x.id===editingId); if(!c) return;
+  if(!confirm(`⚠️ متأكد إنك عايز تحذف "${c.name||"المخدوم"}"؟\n\nهيتحفظ في سلة المهملات لمدة شهر وتقدر ترجعه منها.`)) return;
+  const id = editingId;
+  const {id:_omit, ...cData} = c;
+  const ok = await moveToTrash("contacts", id, cData, c.name);
+  if(!ok) return;
+  selectedIds.delete(id);
+  logActivity("حذف شخص", c.name||"");
+  editingId = null;
+  closeModal("modalEdit");
+  renderContacts();
+  toast("تم الحذف (محفوظ في سلة المهملات)");
 });
 document.getElementById("btnViewChangeHistory").addEventListener("click", async ()=>{
   if(!editingId) return;
@@ -30389,7 +30406,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "351"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "352"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
