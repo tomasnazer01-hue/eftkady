@@ -29,7 +29,8 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
   var ml = document.querySelector('link[rel="manifest"]');
   if(!ios){
     var l = ml || document.createElement("link"); l.rel = "manifest";
-    l.href = (member ? "./manifest-member.json" : "./manifest.json") + "?v=2";
+    var mid = null; try{ var mm = qs.match(/[?&]memberDirect=([^&#]+)/); if(mm) mid = decodeURIComponent(mm[1]); }catch(e){}
+    l.href = (member ? (mid && /^[A-Za-z0-9_-]{5,80}$/.test(mid) ? "/api/member-manifest?id=" + mid : "./manifest-member.json?v=2") : "./manifest.json?v=2");
     if(!ml) document.head.appendChild(l);
   } else if(ml){ ml.parentNode.removeChild(ml); }
   if(ios && member){
@@ -673,7 +674,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
   </div>
 </div>
 
-<div id="memberScreen" style="display:none;position:fixed;inset:0;background:var(--bg);flex-direction:column;z-index:100;font-family:'Tajawal',sans-serif">
+<div id="memberScreen" data-mtab="data" style="display:none;position:fixed;inset:0;background:var(--bg);flex-direction:column;z-index:100;font-family:'Tajawal',sans-serif">
   <header class="topbar" style="flex:0 0 auto">
     <div class="topbar-row">
       <div class="brand">
@@ -688,8 +689,17 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
       </div>
     </div>
   </header>
+  <style>
+    #memberScreen #memberStatsCard, #memberScreen #memberCompCard, #memberScreen #memberBarcodeCard, #memberScreen #memberWelcomeCard{display:none !important}
+    #memberScreen[data-mtab="data"] #memberTreeCard{display:none !important}
+    #memberScreen[data-mtab="tree"] #memberFormBox, #memberScreen[data-mtab="tree"] #memberInstallCard, #memberScreen[data-mtab="tree"] #memberNotLinkedBox{display:none !important}
+    .mtab-bar{display:flex;gap:8px;margin-bottom:12px}
+    .mtab-bar button{flex:1;padding:11px 8px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:800;font-size:15px;cursor:pointer}
+    #memberScreen[data-mtab="data"] .mtab-bar [data-mtab="data"], #memberScreen[data-mtab="tree"] .mtab-bar [data-mtab="tree"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+  </style>
   <main style="flex:1 1 auto;overflow-y:auto;padding:14px;max-width:560px;margin:0 auto;width:100%">
-    <div class="card" style="background:var(--sage-soft);border-color:var(--sage)">
+    <div class="mtab-bar"><button type="button" data-mtab="data">📝 بياناتي</button><button type="button" data-mtab="tree">🌳 شجرتي</button></div>
+    <div class="card" id="memberWelcomeCard" style="background:var(--sage-soft);border-color:var(--sage)">
       <h2 style="margin-top:0">👋 أهلاً بيك</h2>
       <p style="margin:0 0 8px;font-size:13px">الصفحة دي بياناتك انت بس، محدش تاني يشوفها. تقدر من هنا:</p>
       <ul style="margin:0 0 8px;padding-inline-start:20px;font-size:13px;line-height:1.8">
@@ -2903,7 +2913,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v352</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v353</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3189,7 +3199,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v352</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v353</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -8312,7 +8322,14 @@ setTimeout(hideSplash, 6000); // safety net in case auth never resolves
 // PASSWORDLESS DIRECT ACCESS (magic link) — no Firebase Auth needed
 // ==================================================================
 if(window.__memberAppNoId){
-  setTimeout(()=>alert("افتح رابطك الشخصي اللي اتبعتلك من واتساب مرة واحدة، وبعدها التطبيق هيفتكرك ويفتح على صفحتك على طول."), 900);
+  // تطبيق المخدوم مفيهوش تسجيل دخول خالص: لو لسه مفتكرش رابطك، بنقولك تفتحه مرة واحدة بس
+  window._skipNormalAuthRouting = true;
+  hideSplash();
+  const ov = document.createElement("div");
+  ov.id = "memberNoIdScreen";
+  ov.style.cssText = "position:fixed;inset:0;z-index:400;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:'Tajawal',sans-serif";
+  ov.innerHTML = '<div style="max-width:380px"><div style="font-size:54px">🌳</div><h2 style="margin:10px 0 8px">أهلاً بيك في شجرتي</h2><p style="line-height:1.9;font-size:15px;margin:0">افتح الرابط الشخصي اللي اتبعتلك من خدام الكنيسة على واتساب <b>مرة واحدة بس</b>، وبعدها التطبيق هيفتكرك ويفتح على بياناتك وشجرتك على طول من غير إيميل ولا باسورد.</p></div>';
+  document.body.appendChild(ov);
 }
 (function checkMemberDirectAccessLink(){
   const params = new URLSearchParams(location.search);
@@ -30406,7 +30423,11 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "352"; // shown in the members' install card so we can tell which build is really live
+document.querySelectorAll("#memberScreen .mtab-bar [data-mtab]").forEach(b=>b.addEventListener("click", ()=>{
+  document.getElementById("memberScreen").dataset.mtab = b.dataset.mtab;
+  const m = document.querySelector("#memberScreen main"); if(m) m.scrollTop = 0;
+}));
+const APP_VERSION = "353"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
