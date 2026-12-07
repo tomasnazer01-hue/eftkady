@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v354</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v355</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v354</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v355</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -12681,7 +12681,16 @@ setInterval(()=>{
 }, 60000);
 async function renderMemberTree(c){
   memberTreeContact = c;
-  if(!memberIdentityApplied){ memberIdentityApplied = true; updatePwaIcons("#1B2A4A", "شجرتي", null, null, true); }
+  try{
+    const fn = firstName(c.name||""); const tn = fn ? "شجرة " + fn : "شجرتي";
+    window.__memberTreeName = tn; document.title = tn;
+    let am = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if(!am){ am = document.createElement("meta"); am.name = "apple-mobile-web-app-title"; document.head.appendChild(am); }
+    am.content = tn;
+    const ml = document.querySelector('link[rel="manifest"]');
+    if(ml && /\/api\/member-manifest/.test(ml.getAttribute("href")||"") && !/[?&]n=/.test(ml.getAttribute("href"))) ml.setAttribute("href", ml.getAttribute("href") + "&n=" + encodeURIComponent(fn));
+  }catch(_){}
+  if(!memberIdentityApplied){ memberIdentityApplied = true; updatePwaIcons("#1B2A4A", window.__memberTreeName || "شجرتي", null, null, true); }
   updateMemberInstallCard();
   if(memberChurchService===undefined){
     memberChurchService = null;
@@ -30414,7 +30423,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "354"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "355"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
@@ -30422,7 +30431,7 @@ function updatePwaIcons(color, appName, letter, logoUrl, memberMode){
   color = color || "#1B2A4A";
   appName = appName || "waznty";
   memberMode = !!memberMode || /[?&](memberDirect|memberApp)=/.test(location.search);
-  if(memberMode){ appName = "شجرتي"; logoUrl = null; }
+  if(memberMode){ appName = window.__memberTreeName || "شجرتي"; logoUrl = null; }
   // a logged-in member reaches the member screen without ?memberDirect, so point them at the members' manifest
   const mLink = document.querySelector('link[rel="manifest"]');
   if(mLink && memberMode && !/manifest-member\.json/.test(mLink.getAttribute("href")||"")) mLink.setAttribute("href", "./manifest-member.json?v=" + ICON_VER);
