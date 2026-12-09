@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v356</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v357</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v356</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v357</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -4809,6 +4809,9 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
         <details style="margin-top:10px" id="undoHistoryBox">
           <summary style="font-weight:700;cursor:pointer;padding:6px 0">📋 كل العمليات (اختار أي عملية وارجع فيها)</summary>
           <div id="undoHistoryList" style="max-height:300px;overflow:auto"></div>
+          <div style="font-weight:700;margin:12px 0 4px;padding-top:8px;border-top:1.5px dashed var(--line)">🕘 العمليات القديمة (قبل تفعيل التراجع)</div>
+          <p class="muted" style="margin:0 0 6px;font-size:11.5px;line-height:1.7">دي عمليات اتسجلت قبل ما التراجع يشتغل، فبتتشاف بس ومش بتتراجع (القيم القديمة ما كانتش محفوظة). أي حد اتحذف قبل كده تلاقيه في سلة المهملات.</p>
+          <div id="undoOldList" style="max-height:300px;overflow:auto"></div>
         </details>
       </div>
 
@@ -6699,7 +6702,7 @@ async function loadActivityLog(targetId="activityLogList"){
     const snap = await getDocs(query(colActivity, where("churchCode","==",myChurchCode)));
     let entries = snap.docs.map(d=>d.data());
     entries.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
-    entries = entries.slice(0, targetId==="dashActivityList" ? 6 : 50);
+    entries = entries.slice(0, targetId==="dashActivityList" ? 6 : targetId==="undoOldList" ? 150 : 50);
     if(entries.length===0){ listEl.innerHTML = `<div class="muted">لسه مفيش نشاط مسجل</div>`; return; }
     listEl.innerHTML = entries.map(e=>{
       const t = e.createdAt?.toDate ? e.createdAt.toDate().toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'}) : "";
@@ -6717,6 +6720,7 @@ async function loadActivityLog(targetId="activityLogList"){
   }
 }
 document.getElementById("btnRefreshActivity").addEventListener("click", ()=>loadActivityLog("activityLogList"));
+document.getElementById("undoHistoryBox")?.addEventListener("toggle", e=>{ if(e.target.open) loadActivityLog("undoOldList"); });
 
 // ==================================================================
 // SERVANT PERFORMANCE REPORT (تقرير أداء الخدام)
@@ -30492,7 +30496,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "356"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "357"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
