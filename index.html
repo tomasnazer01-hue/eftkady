@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v357</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v358</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v357</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v358</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -5463,7 +5463,7 @@ const auth = getAuth(fbApp);
 // GLOBAL UNDO / REDO — every write the app makes is recorded (with the document's state before and after),
 // grouped into "actions", so any mistaken action can be undone with one tap, and redone again.
 // ==================================================================
-const UNDO_SKIP_COLLECTIONS = new Set(["activityLog","visitationLog","sendSessions","chatMessages","externalViews","feedback","tripApprovals","messageImages","memberships"]);
+const UNDO_SKIP_COLLECTIONS = new Set(["activityLog","sendSessions","chatMessages","externalViews","feedback","tripApprovals","messageImages","memberships"]);
 let undoTrackingOn = false;           // switched on a few seconds after the app starts (ignores start-up housekeeping writes)
 let undoPendingOps = new Map();       // path -> {path, before}
 let undoPendingTimer = null;
@@ -6704,14 +6704,16 @@ async function loadActivityLog(targetId="activityLogList"){
     entries.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
     entries = entries.slice(0, targetId==="dashActivityList" ? 6 : targetId==="undoOldList" ? 150 : 50);
     if(entries.length===0){ listEl.innerHTML = `<div class="muted">لسه مفيش نشاط مسجل</div>`; return; }
-    listEl.innerHTML = entries.map(e=>{
+    if(targetId==="undoOldList") undoOldEntries = entries;
+    listEl.innerHTML = entries.map((e,i)=>{
       const t = e.createdAt?.toDate ? e.createdAt.toDate().toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'}) : "";
+      const revBtn = (targetId==="undoOldList" && e.action==="تسجيل افتقاد منزلي (جماعي)") ? `<button class="btn btn-outline btn-sm" data-rev-hv="${i}">↩️ ارجّعهم</button>` : "";
       return `
       <div class="list-item">
         <div class="grow">
           <div class="item-name" style="font-size:13px">${e.action} ${e.details?`— ${e.details}`:''}</div>
           <div class="item-sub" style="direction:rtl;text-align:right">${actorDisplayName(e.actorEmail)} · ${t}</div>
-        </div>
+        </div>${revBtn}
       </div>`;
     }).join("");
   }catch(err){
@@ -6720,6 +6722,46 @@ async function loadActivityLog(targetId="activityLogList"){
   }
 }
 document.getElementById("btnRefreshActivity").addEventListener("click", ()=>loadActivityLog("activityLogList"));
+let undoOldEntries = [];
+// تراجع عن "تسجيل افتقاد منزلي (جماعي)" قديم: بنلاقي سجلات الافتقاد اللي اتعملت وقتها (نفس الشخص ونفس الخدام) ونمسحها
+async function revertBulkHomeVisit(e){
+  const end = e.createdAt?.toDate ? e.createdAt.toDate().getTime() : 0;
+  if(!end){ toast("مش قادر أحدد وقت العملية"); return; }
+  const expected = parseInt(String(e.details||"").match(/^\s*(\d+)/)?.[1]||"0", 10);
+  const names = String(e.details||"").split(" — ").slice(1).join(" — ").trim();
+  const from = end - 20*60000, to = end + 60000;
+  const inWin = v=>{ const t = v.createdAt?.toDate ? v.createdAt.toDate().getTime() : 0; return t>=from && t<=to && v.recordedBy===e.actorEmail && v.method==="زيارة منزلية"; };
+  const main = visitationLog.filter(v=>inWin(v) && (v.servantNames||[]).join("، ")===names);
+  const ids = new Set(main.map(v=>v.contactId));
+  const extra = visitationLog.filter(v=>inWin(v) && !(v.servantNames||[]).length && ids.has(v.contactId));
+  const logs = [...main, ...extra];
+  if(!logs.length){ toast("ما لقيتش سجلات الافتقاد دي (يمكن اتمسحت قبل كده)"); return; }
+  const people = [...ids].map(id=>contacts.find(c=>c.id===id)?.name).filter(Boolean);
+  if(!confirm(`هرجّع الافتقاد لـ ${ids.size} مخدوم${expected && expected!==ids.size ? ` (العملية الأصلية كانت ${expected}، لقيت ${ids.size} بس)`:""}.\n\nأمثلة: ${people.slice(0,4).join("، ")}\n\nهيتمسح تسجيل الافتقاد بتاعهم وهيرجعوا غير مفتقدين، وتقدر تتراجع عن ده من العمليات. تكمل؟`)) return;
+  const delIds = new Set(logs.map(v=>v.id));
+  try{
+    recordUndo(`رجوع افتقاد جماعي (${ids.size} مخدوم)`);
+    let batch = writeBatch(db), n = 0;
+    const flush = async ()=>{ if(n){ await batch.commit(); batch = writeBatch(db); n = 0; } };
+    for(const v of logs){ batch.delete(doc(db,"visitationLog",v.id)); if(++n>=200) await flush(); }
+    for(const cid of ids){
+      const c = contacts.find(x=>x.id===cid); if(!c) continue;
+      const rest = visitationLog.filter(v=>v.contactId===cid && !delIds.has(v.id) && v.method==="زيارة منزلية" && v.date).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+      if(rest) batch.update(doc(db,"contacts",cid), {visited:true, visitMethod:"زيارة منزلية", visitedAt: Timestamp.fromDate(new Date(rest.date+"T12:00:00")), visitedBy: rest.recordedBy||""});
+      else if(c.visited && c.visitMethod==="زيارة منزلية" && c.visitedBy===e.actorEmail) batch.update(doc(db,"contacts",cid), {visited:false, visitMethod:null, visitedAt:null, visitedBy:null});
+      else continue;
+      if(++n>=200) await flush();
+    }
+    await flush();
+    try{ logActivity("رجوع افتقاد جماعي", `${ids.size} مخدوم`); }catch(_){}
+    toast(`تم رجوع ${ids.size} مخدوم ✅`);
+    try{ renderContacts(); renderVisitMap(); renderVisitMapNotVisited(); renderVisitMapPickList(); }catch(_){}
+  }catch(err){ console.error(err); toast("تعذر الرجوع — تأكد من الصلاحيات والإنترنت"); }
+}
+document.getElementById("undoOldList")?.addEventListener("click", ev=>{
+  const b = ev.target.closest("[data-rev-hv]"); if(!b) return;
+  const e = undoOldEntries[+b.dataset.revHv]; if(e) revertBulkHomeVisit(e);
+});
 document.getElementById("undoHistoryBox")?.addEventListener("toggle", e=>{ if(e.target.open) loadActivityLog("undoOldList"); });
 
 // ==================================================================
@@ -30496,7 +30538,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "357"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "358"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
