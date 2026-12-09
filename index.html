@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v355</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v356</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v355</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v356</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -5460,17 +5460,20 @@ const auth = getAuth(fbApp);
 // GLOBAL UNDO / REDO — every write the app makes is recorded (with the document's state before and after),
 // grouped into "actions", so any mistaken action can be undone with one tap, and redone again.
 // ==================================================================
-const UNDO_SKIP_COLLECTIONS = new Set(["users","churches","activityLog","visitationLog","sendSessions","chatMessages","externalViews","feedback","tripApprovals","trash","messageImages","memberships"]);
+const UNDO_SKIP_COLLECTIONS = new Set(["activityLog","visitationLog","sendSessions","chatMessages","externalViews","feedback","tripApprovals","messageImages","memberships"]);
 let undoTrackingOn = false;           // switched on a few seconds after the app starts (ignores start-up housekeeping writes)
 let undoPendingOps = new Map();       // path -> {path, before}
 let undoPendingTimer = null;
 let undoPendingLabel = null;
 let undoStack = [], redoStack = [];
-const UNDO_MAX_ACTIONS = 30, UNDO_MAX_OPS = 1500;
+const UNDO_MAX_ACTIONS = 100, UNDO_MAX_OPS = 5000;
 function undoTrackable(ref){
   try{
     if(!undoTrackingOn || !ref || ref.firestore !== db) return false;
-    return !UNDO_SKIP_COLLECTIONS.has(ref.path.split("/")[0]);
+    const parts = ref.path.split("/");
+    if(UNDO_SKIP_COLLECTIONS.has(parts[0])) return false;
+    if(parts[0]==="users" && parts[1]===myUid) return false;   // حسابي أنا بيتكتب فيه تلقائي (توكن/آخر دخول) — مش عملية
+    return true;
   }catch(_){ return false; }
 }
 // returns the doc's data, null when it doesn't exist, or undefined when we can't tell (not tracked then)
@@ -5489,6 +5492,47 @@ function undoNoteOp(ref, before){
   clearTimeout(undoPendingTimer);
   undoPendingTimer = setTimeout(undoFinalizeAction, 1500);
 }
+// ---- حفظ سجل العمليات على الجهاز عشان يفضل بعد قفل التطبيق (لكل مستخدم لوحده) ----
+const UNDO_LS_PREFIX = "undoLog_v1_";
+function undoSer(v){
+  if(v === null || v === undefined) return v === undefined ? {__u:1} : null;
+  if(v instanceof Timestamp) return {__t:[v.seconds, v.nanoseconds]};
+  if(v instanceof Date) return {__d:v.getTime()};
+  if(Array.isArray(v)) return v.map(undoSer);
+  if(typeof v === "object"){
+    const proto = Object.getPrototypeOf(v);
+    if(proto !== Object.prototype && proto !== null) throw new Error("unserializable");
+    const o = {}; for(const k of Object.keys(v)) o[k] = undoSer(v[k]); return o;
+  }
+  return v;
+}
+function undoDeser(v){
+  if(v === null || typeof v !== "object") return v;
+  if(Array.isArray(v)) return v.map(undoDeser);
+  if(v.__t) return new Timestamp(v.__t[0], v.__t[1]);
+  if(v.__d !== undefined) return new Date(v.__d);
+  if(v.__u) return undefined;
+  const o = {}; for(const k of Object.keys(v)){ const x = undoDeser(v[k]); if(x !== undefined) o[k] = x; } return o;
+}
+function undoPersist(){
+  if(!myUid) return;
+  try{
+    const pack = e=>{ try{ return {label:e.label, t:e.t, ops:e.ops.map(op=>({path:op.path, before:undoSer(op.before), after:undoSer(op.after)}))}; }catch(_){ return null; } };
+    let items = undoStack.map(pack).filter(Boolean);
+    let json = JSON.stringify({v:1, items});
+    while(json.length > 2.8e6 && items.length > 1){ items = items.slice(Math.ceil(items.length/4)); json = JSON.stringify({v:1, items}); }  // نشيل الأقدم لو الحجم كبر
+    localStorage.setItem(UNDO_LS_PREFIX + myUid, json);
+  }catch(e){ console.warn("undo persist failed", e && e.message); }
+}
+function undoRestorePersisted(){
+  try{
+    if(!myUid) return;
+    const raw = localStorage.getItem(UNDO_LS_PREFIX + myUid); if(!raw) return;
+    const d = JSON.parse(raw); if(!d || d.v !== 1 || !Array.isArray(d.items)) return;
+    undoStack = d.items.map(e=>({label:e.label, t:e.t, ops:e.ops.map(op=>({path:op.path, before:undoDeser(op.before), after:undoDeser(op.after)}))}));
+    if(undoStack.length > UNDO_MAX_ACTIONS) undoStack = undoStack.slice(-UNDO_MAX_ACTIONS);
+  }catch(e){ console.warn("undo restore failed", e && e.message); }
+}
 async function undoFinalizeAction(){
   const ops = [...undoPendingOps.values()];
   const label = undoPendingLabel || (typeof lastActivityLabel!=="undefined" && lastActivityLabel && Date.now()-lastActivityLabel.t < 6000 ? lastActivityLabel.text : "تعديل");
@@ -5504,6 +5548,7 @@ async function undoFinalizeAction(){
   undoStack.push({label, ops: real, t: Date.now()});
   if(undoStack.length > UNDO_MAX_ACTIONS) undoStack.shift();
   redoStack = [];
+  undoPersist();
   refreshUndoUI(true);
 }
 let previewRole = null, previewReal = null, previewToastAt = 0, actingAs = null;
@@ -5557,10 +5602,11 @@ function writeBatch(dbArg){
     async commit(){
       if(previewBlocked()) return;
       const noted = [];
-      for(const ref of ops){
-        if(!undoTrackable(ref)) continue;
-        const before = await undoSnapBefore(ref, false);
-        noted.push([ref, before]);
+      const tr = ops.filter(undoTrackable);
+      for(let i=0;i<tr.length;i+=30){      // بالتوازي عشان الاستيراد الكبير ما يبطّأش
+        const part = tr.slice(i,i+30);
+        const bs = await Promise.all(part.map(r=>undoSnapBefore(r, false)));
+        part.forEach((r,j)=>noted.push([r, bs[j]]));
       }
       const p = b.commit();
       noted.forEach(([ref, before])=>undoNoteOp(ref, before));
@@ -5568,6 +5614,26 @@ function writeBatch(dbArg){
     }
   };
   return proxy;
+}
+// transaction متتبّعة: بنسجّل حالة المستند قبل الكتابة (من tx.get) عشان العملية تتراجع
+async function runTransactionTracked(dbArg, fn, label){
+  const gets = new Map(); let writes = [];
+  const res = await runTransaction(dbArg, async tx=>{
+    gets.clear(); writes = [];
+    const proxy = {
+      get: async ref=>{ const sn = await tx.get(ref); gets.set(ref.path, sn.exists() ? sn.data() : null); return sn; },
+      set(ref, ...a){ writes.push(ref); tx.set(ref, ...a); return proxy; },
+      update(ref, ...a){ writes.push(ref); tx.update(ref, ...a); return proxy; },
+      delete(ref){ writes.push(ref); tx.delete(ref); return proxy; }
+    };
+    return fn(proxy);
+  });
+  try{
+    let any = false;
+    writes.forEach(ref=>{ if(undoTrackable(ref) && gets.has(ref.path)){ undoNoteOp(ref, gets.get(ref.path)); any = true; } });
+    if(any && label && !undoPendingLabel) undoPendingLabel = label;
+  }catch(_){}
+  return res;
 }
 async function undoApply(entry, direction){
   if(previewBlocked()) return;
@@ -5613,7 +5679,7 @@ async function doUndo(){
   const entry = undoStack[undoStack.length-1];
   try{
     await undoApply(entry, "undo");
-    undoStack.pop(); redoStack.push(entry);
+    undoStack.pop(); redoStack.push(entry); undoPersist();
     try{ logActivity("تراجع عن عملية", entry.label); }catch(_){}
     toast(`تم التراجع ✅ — ${entry.label}`);
   }catch(err){ console.error(err); toast("تعذر التراجع — تأكد من صلاحياتك والإنترنت"); }
@@ -5626,7 +5692,7 @@ async function undoAt(idx){
   if(idx !== undoStack.length-1 && !confirm(`هترجّع "${entry.label}" بس. لو اتعمل بعدها تعديل على نفس البيانات هيتلغي. تكمل؟`)) return;
   try{
     await undoApply(entry, "undo");
-    undoStack.splice(idx,1); redoStack.push(entry);
+    undoStack.splice(idx,1); redoStack.push(entry); undoPersist();
     try{ logActivity("تراجع عن عملية", entry.label); }catch(_){}
     toast(`تم التراجع ✅ — ${entry.label}`);
   }catch(err){ console.error(err); toast("تعذر التراجع — تأكد من صلاحياتك والإنترنت"); }
@@ -5642,7 +5708,7 @@ async function doRedo(){
   const entry = redoStack[redoStack.length-1];
   try{
     await undoApply(entry, "redo");
-    redoStack.pop(); undoStack.push(entry);
+    redoStack.pop(); undoStack.push(entry); undoPersist();
     try{ logActivity("إعادة عملية", entry.label); }catch(_){}
     toast(`تمت الإعادة ✅ — ${entry.label}`);
   }catch(err){ console.error(err); toast("تعذرت الإعادة — تأكد من صلاحياتك والإنترنت"); }
@@ -8557,6 +8623,8 @@ onAuthStateChanged(auth, (user)=>{
       await startAppListeners(myChurchCode);
       appStarted = true;
       undoStack = []; redoStack = []; undoPendingOps = new Map();
+      undoRestorePersisted();
+      refreshUndoUI(false);
       setTimeout(()=>{ undoTrackingOn = true; refreshUndoUI(false); }, 6000);
       showOnboardingIfNeeded();
       try{
@@ -14989,8 +15057,8 @@ async function autoAssignSweep(){
       });
     }
     if(!updates.length) return;
-    let batch = _writeBatch(db), ops = 0;
-    for(const [id,u] of updates){ batch.update(doc(db,"contacts",id), u); if(++ops>=400){ await batch.commit(); batch = _writeBatch(db); ops = 0; } }
+    let batch = writeBatch(db), ops = 0;
+    for(const [id,u] of updates){ batch.update(doc(db,"contacts",id), u); if(++ops>=400){ await batch.commit(); batch = writeBatch(db); ops = 0; } }
     if(ops) await batch.commit();
     logActivity("توزيع تلقائي على الخدام", `${updates.length} ${myService==="متزوجين"?"أسرة":"مخدوم"}`);
     toast(`🔀 اتوزّع ${updates.length} ${myService==="متزوجين"?"أسرة":"مخدوم"} تلقائي على الخدام`);
@@ -18833,7 +18901,7 @@ function partyPhoto(c, size){ return c.photoUrl ? `<img src="${partyEsc(c.photoU
 // ---- كتابة الحالة (transaction عشان البابين مايسجلوش نفس الطفل مرتين) ----
 async function partyWrite(c, action, opts){
   opts = opts || {}; const evId = partyEv().id, ref = doc(db,"contacts",c.id);
-  return await runTransaction(db, async tx=>{
+  return await runTransactionTracked(db, async tx=>{
     const snap = await tx.get(ref); const cur = (snap.data()||{}).party && (snap.data().party[evId]) || {};
     if(action==="in"){
       if(cur.inAt) return {status:"already", st:cur};
@@ -19229,7 +19297,7 @@ async function memberGridMark(c, key, addOnly){
     const k = memberKey(c);
     const attId = `${k}__${meetingId}__${date}`.replace(/[\/#\[\]]/g,"-");
     const ref = doc(db,"attendance",attId);
-    const created = await runTransaction(db, async (tx)=>{
+    const created = await runTransactionTracked(db, async (tx)=>{
       const snap = await tx.get(ref);
       if(snap.exists()) return false;
       tx.set(ref, {contactId:c.id, phone:k, meetingId, date, checkIn:Timestamp.now(), checkOut:null, durationMin:null, bonus:0, note:"", churchCode:myChurchCode, recordedBy:currentUserEmail||null});
@@ -23494,7 +23562,7 @@ async function recordAttendance(person, personType='contact', dateOverride=null)
   const attId = `${key}__${meetingId}__${today}`.replace(/[\/#\[\]]/g,"-");
   const ref = doc(db,collName,attId);
   try{
-    const result = await runTransaction(db, async (tx)=>{
+    const result = await runTransactionTracked(db, async (tx)=>{
       const snap = await tx.get(ref);
       if(!snap.exists()){
         tx.set(ref, {
@@ -28187,7 +28255,7 @@ async function compReveal(comp){
   if(!confirm(msg)) return;
   try{
     for(let i=0;i<rows.length;i+=400){
-      const b = _writeBatch(db);
+      const b = writeBatch(db);
       rows.slice(i,i+400).forEach(r=>{
         const s = compScore(comp, key, r.att, r.c.compManual && r.c.compManual[comp.id]);
         b.update(doc(db,compCol(r.c),r.c.id), {[`compResults.${comp.id}`]: {score:s.score, max:s.max, pending:s.pending, detail: r.c.isServant ? {} : s.detail}});
@@ -28225,7 +28293,7 @@ function compGradeOpen(compId, cid){
   }).join("") + `<button class="btn btn-primary btn-block" id="btnCgSave">💾 حفظ درجات المقالي</button>`;
   cg("btnCgSave").onclick = async ()=>{
     const m = {}; cg("cgBody").querySelectorAll("[data-cg-q]").forEach(i=>{ if(i.value!=="") m[i.dataset.cgQ] = Math.max(0, Math.min(Number(i.max)||1, Number(i.value)||0)); });
-    try{ await _updateDoc(doc(db,compCol(c),cid), {[`compManual.${compId}`]: m}); toast("اتحفظ ✅"+(comp.resultsVisible?" — دوس «تحديث النتائج المنشورة» عشان تظهر للمخدوم":"")); closeModal("modalCompGrade"); }
+    try{ await updateDoc(doc(db,compCol(c),cid), {[`compManual.${compId}`]: m}); toast("اتحفظ ✅"+(comp.resultsVisible?" — دوس «تحديث النتائج المنشورة» عشان تظهر للمخدوم":"")); closeModal("modalCompGrade"); }
     catch(err){ console.error(err); toast("تعذر الحفظ"); }
   };
   openModal("modalCompGrade");
@@ -28731,7 +28799,8 @@ async function kiRun(){
     const idx = new Map();
     contacts.forEach(c=>{ if(!c.name) return; const k=normalizeArabicName(c.name); if(!idx.has(k)) idx.set(k,[]); idx.get(k).push(c); });
     const phOf = c=>normalizeDigits(c.fatherPhone||c.phone||"");
-    let batch = _writeBatch(db), ops = 0, count = 0, dup = 0, skipped = 0, dec = 0, merged = 0;
+    recordUndo("استيراد مخدومين من إكسيل");
+    let batch = writeBatch(db), ops = 0, count = 0, dup = 0, skipped = 0, dec = 0, merged = 0;
     const photoJobs = [];
     const nowIso = new Date().toISOString();
     for(let i=0;i<kiRows.length;i++){
@@ -28770,7 +28839,7 @@ async function kiRun(){
           const addNotes = notes.filter(n=>!have.has(kiClean(n.text)));
           if(addNotes.length) upd.notes = [...(hit.notes||[]), ...addNotes];
           const pid2 = kiDriveId(kiCell(r,"photo")); if(pid2 && !hit.photoUrl) photoJobs.push({id:hit.id, pid:pid2, name});
-          if(Object.keys(upd).length){ batch.update(doc(db,"contacts",hit.id), upd); merged++; ops++; Object.assign(hit, upd); if(ops>=400){ await batch.commit(); batch=_writeBatch(db); ops=0; } }
+          if(Object.keys(upd).length){ batch.update(doc(db,"contacts",hit.id), upd); merged++; ops++; Object.assign(hit, upd); if(ops>=400){ await batch.commit(); batch=writeBatch(db); ops=0; } }
           else dup++;
         } else dup++;
         continue;
@@ -28789,7 +28858,7 @@ async function kiRun(){
       });
       const pid = kiDriveId(kiCell(r,"photo")); if(pid) photoJobs.push({id:ref.id, pid, name});
       count++; ops++;
-      if(ops>=400){ await batch.commit(); batch=_writeBatch(db); ops=0; }
+      if(ops>=400){ await batch.commit(); batch=writeBatch(db); ops=0; }
     }
     if(ops) await batch.commit();
     logActivity("استيراد شيت مخدومين", `${count} مخدوم`);
@@ -28799,7 +28868,7 @@ async function kiRun(){
     if(document.getElementById("kiPhotos").checked && photoJobs.length){
       let done=0, ok=0; const failed=[]; let q=0;
       const worker = async()=>{ while(q<photoJobs.length){ const j=photoJobs[q++]; const url = await kiPhoto(j.pid);
-        if(url){ try{ await _updateDoc(doc(db,"contacts",j.id),{photoUrl:url}); ok++; }catch(_){ failed.push(j.name); } } else failed.push(j.name);
+        if(url){ try{ recordUndo("استيراد صور المخدومين"); await updateDoc(doc(db,"contacts",j.id),{photoUrl:url}); ok++; }catch(_){ failed.push(j.name); } } else failed.push(j.name);
         done++; prog.textContent = msg+` — 🖼️ الصور ${done}/${photoJobs.length}`; } };
       await Promise.all([worker(),worker(),worker(),worker()]);
       msg += ` — 🖼️ اتحطت ${ok} صورة` + (failed.length?` وفشلت ${failed.length} (غالبًا الرابط مش مشارك لأي حد)`:"");
@@ -28916,11 +28985,11 @@ document.getElementById("addPersonPhotoPreview").addEventListener("click", ()=>d
     for(let i=0;i<ops.length;i+=CH){
       const part = ops.slice(i,i+CH);
       try{
-        const b = _writeBatch(db); part.forEach(([id,patch])=>b.update(doc(db,"contacts",id), patch)); await b.commit();
+        const b = writeBatch(db); part.forEach(([id,patch])=>b.update(doc(db,"contacts",id), patch)); await b.commit();
         part.forEach(([id])=>ok.push(id));
       }catch(e){
         console.warn("batch failed, retrying one by one", e);
-        for(const [id,patch] of part){ try{ await _updateDoc(doc(db,"contacts",id), patch); ok.push(id); }catch(e2){ fail.push({id, err:(e2&&(e2.code||e2.message))||String(e2)}); } }
+        for(const [id,patch] of part){ try{ await updateDoc(doc(db,"contacts",id), patch); ok.push(id); }catch(e2){ fail.push({id, err:(e2&&(e2.code||e2.message))||String(e2)}); } }
       }
       if(onProg) onProg(ok.length+fail.length, ops.length, Math.floor(i/CH)+1, Math.ceil(ops.length/CH));
     }
@@ -29100,8 +29169,8 @@ document.getElementById("addPersonPhotoPreview").addEventListener("click", ()=>d
     if(u) u.onclick = async ()=>{
       if(!confirm("ترجّع آخر ترقية؟ (بيرجّع السنة والتوزيع واللي اتخرجوا)")) return;
       try{
-        let batch = _writeBatch(db), n = 0;
-        for(const it of backup.items){ batch.update(doc(db,"contacts",it.id), {group:it.group, assignedTo:it.assignedTo, assignedToName:it.assignedToName, graduated:false, graduatedAt:null}); if(++n>=400){ await batch.commit(); batch = _writeBatch(db); n = 0; } }
+        let batch = writeBatch(db), n = 0;
+        for(const it of backup.items){ batch.update(doc(db,"contacts",it.id), {group:it.group, assignedTo:it.assignedTo, assignedToName:it.assignedToName, graduated:false, graduatedAt:null}); if(++n>=400){ await batch.commit(); batch = writeBatch(db); n = 0; } }
         if(n) await batch.commit();
         try{ localStorage.removeItem(LS); }catch(_){}
         toast("اتراجعت الترقية ✅");
@@ -29809,7 +29878,7 @@ async function exportRegs(onlyNew, send){
   const fresh = rows.filter(r=>!r.exportedAt);
   try{
     for(let i=0;i<fresh.length;i+=400){
-      const b = _writeBatch(db);
+      const b = writeBatch(db);
       fresh.slice(i,i+400).forEach(r=>b.update(doc(db,"registrations",r.id), {exportedAt: serverTimestamp()}));
       await b.commit();
     }
@@ -29831,10 +29900,10 @@ document.getElementById("regList")?.addEventListener("click", async e=>{
   if(e.target.closest("#regMore")){ regShown += 100; renderRegList(); return; }
   const t = e.target.closest(".regToggle"), d = e.target.closest(".regDel");
   if(t){ const r = regs.find(x=>x.id===t.dataset.id); if(!r) return;
-    try{ await _updateDoc(doc(db,"registrations",r.id), {exportedAt: r.exportedAt ? null : serverTimestamp()}); }catch(err){ console.error(err); toast("تعذر التعديل"); } }
+    try{ await updateDoc(doc(db,"registrations",r.id), {exportedAt: r.exportedAt ? null : serverTimestamp()}); }catch(err){ console.error(err); toast("تعذر التعديل"); } }
   if(d){ const r = regs.find(x=>x.id===d.dataset.id); if(!r) return;
-    if(!confirm(`مسح تسجيل «${r.name||""}»؟ مش هتقدر ترجّعه.`)) return;
-    try{ await _deleteDoc(doc(db,"registrations",r.id)); toast("اتمسح ✅"); }catch(err){ console.error(err); toast("تعذر المسح"); } }
+    if(!confirm(`مسح تسجيل «${r.name||""}»؟ (تقدر ترجّعه من الإعدادات ← التراجع)`)) return;
+    try{ await deleteDoc(doc(db,"registrations",r.id)); toast("اتمسح ✅"); }catch(err){ console.error(err); toast("تعذر المسح"); } }
 });
 
 // ==================================================================
@@ -30423,7 +30492,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "355"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "356"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
