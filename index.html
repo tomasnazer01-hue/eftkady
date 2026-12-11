@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v362</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v363</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v362</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v363</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -25406,7 +25406,10 @@ function renderFinStatus(){
       ${avatarHTML(c.name, c.photoUrl)}
       <div class="grow">
         <div class="item-name">${cardEsc(c.name||"")}</div>
-        <div class="item-sub">${c.financialStatus?`💰 ${cardEsc(c.financialStatus)}`:"💰 بدون تحديد"}${g?` · ${cardEsc(g.name)}`:""}${c.assignedToName?` · 👤 ${cardEsc(c.assignedToName)}`:""}${c.financialStatusNote?` · 📝 ${cardEsc(c.financialStatusNote)}`:""}</div>
+        <div class="item-sub">${g?`${cardEsc(g.name)}`:""}${c.assignedToName?` · 👤 ${cardEsc(c.assignedToName)}`:""}${c.financialStatusNote?` · 📝 ${cardEsc(c.financialStatusNote)}`:""}</div>
+        <select class="finStSet" data-fs-set="${c.id}" style="margin-top:6px;padding:6px 8px;font-size:13px;border-radius:10px;border:1.5px solid var(--line);width:auto;max-width:100%">
+          <option value="">💰 بدون تحديد</option>${opts.map(o=>`<option value="${cardEsc(o)}" ${c.financialStatus===o?"selected":""}>💰 ${cardEsc(o)}</option>`).join("")}
+        </select>
       </div>
     </div>`;
   }).join("");
@@ -25423,7 +25426,22 @@ document.getElementById("finStFilters").addEventListener("click", e=>{
   const id = g.dataset.fg; if(id==="all") finSt.groups.clear(); else if(finSt.groups.has(id)) finSt.groups.delete(id); else finSt.groups.add(id);
   renderFinStatus();
 });
-document.getElementById("finStList").addEventListener("click", e=>{ const r = e.target.closest("[data-fs-open]"); if(r) openEditModal(r.dataset.fsOpen); });
+document.getElementById("finStList").addEventListener("click", e=>{ if(e.target.closest("select")) return; const r = e.target.closest("[data-fs-open]"); if(r) openEditModal(r.dataset.fsOpen); });
+document.getElementById("finStList").addEventListener("change", async e=>{
+  const sel = e.target.closest("[data-fs-set]"); if(!sel) return;
+  const c = contacts.find(x=>x.id===sel.dataset.fsSet); if(!c) return;
+  const v = sel.value || null, old = c.financialStatus || null;
+  if(v===old) return;
+  const y = window.scrollY, box = document.querySelector("#screen-finstatus"), top = box ? box.scrollTop : 0;
+  try{
+    recordUndo(`الحالة المادية — ${c.name||""}`);
+    await updateDoc(doc(db,"contacts",c.id), {financialStatus: v});
+    c.financialStatus = v;
+    try{ logActivity("تعديل الحالة المادية", `${c.name||""}: ${old||"—"} ← ${v||"—"}`); }catch(_){}
+    toast(v ? `تم: ${c.name||""} ← ${v}` : `اتشالت حالة ${c.name||""}`);
+    renderFinStatus(); window.scrollTo(0,y); if(box) box.scrollTop = top;
+  }catch(err){ console.error(err); sel.value = old||""; toast("تعذر الحفظ — تأكد من الصلاحيات والإنترنت"); }
+});
 const absTab = {mine:false, servant:"", groups:new Set(), sel:new Set(), meetingId:"", view:"meeting"};
 function absMeetName(m){ const n = (m&&m.name)||""; return (myService==="ابتدائي" && /^\s*(ال)?اجتماع\s*$/.test(n)) ? "مدارس الأحد" : n; }
 function absTwoMeetings(){
@@ -30657,7 +30675,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "362"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "363"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
