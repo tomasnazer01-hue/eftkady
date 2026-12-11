@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v361</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v362</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v361</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v362</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -3676,6 +3676,20 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <div style="height:10px"></div>
           <button class="btn btn-maroon btn-block" id="btnSendReportSelected">📨 إرسال رسالة افتقاد للمحددين</button>
         </div>
+      </div>
+    </section>
+
+    <!-- ===================== SCREEN: الحالة المادية ===================== -->
+    <section class="screen" id="screen-finstatus">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h2 style="margin:0">💰 الحالة</h2>
+          <button class="icon-btn" style="background:var(--ink)" onclick="goToDashboard()" title="رجوع"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+        </div>
+        <p class="muted" style="margin:4px 0 8px;font-size:12px">اختار الحالة المادية للأسرة وهتظهرلك الأسامي. تقدر تختار أكتر من حالة.</p>
+        <div id="finStFilters"></div>
+        <div id="finStCount" style="font-weight:700;margin:8px 0"></div>
+        <div id="finStList"></div>
       </div>
     </section>
 
@@ -18144,6 +18158,7 @@ document.getElementById("btnGuideOpenHelp").addEventListener("click", ()=>{
 const APP_MENU_ITEMS = [
   {key:"dashboard", icon:"🏠", label:"الرئيسية", action:()=>document.querySelector('nav.bottomnav button[data-screen="dashboard"]').click()},
   {key:"contacts", icon:"👥", label:"المخدومين", action:()=>document.querySelector('nav.bottomnav button[data-screen="contacts"]').click()},
+  {key:"finstatus", icon:"💰", label:"الحالة", action:()=>openFinStatus()},
   {key:"servantshub", icon:"👤", label:"الخدام", action:()=>document.querySelector('nav.bottomnav button[data-screen="servantshub"]').click()},
   {key:"visitationhub", icon:"🕊️", label:"الافتقاد", action:()=>document.querySelector('nav.bottomnav button[data-screen="visitationhub"]').click()},
   {key:"groups", icon:"🔗", label:"المجموعات", action:()=>document.querySelector('nav.bottomnav button[data-screen="groups"]').click()},
@@ -25364,6 +25379,51 @@ document.getElementById("rpFilterBox").addEventListener("change", (e)=>{
   renderReportTab();
 });
 // v342: خانة "الغائبين" — اللي ما حضروش آخر مرة + فلتر (خدمتي أنا / خادم / مجموعات) + إرسال افتقاد
+// ===== 💰 شاشة «الحالة»: فلتر بالحالة المادية للأسرة + الأسامي =====
+const finSt = {sel:new Set(), groups:new Set()};
+function finStRows(){
+  return contacts.filter(c=>{
+    if(c.graduated || c.pendingApproval) return false;
+    const v = c.financialStatus || "";
+    if(finSt.sel.size ? !finSt.sel.has(v||"__none") : !v) return false;
+    if(finSt.groups.size && !finSt.groups.has(c.group)) return false;
+    return true;
+  }).sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ar"));
+}
+function renderFinStatus(){
+  const fbox = document.getElementById("finStFilters"), list = document.getElementById("finStList"); if(!fbox||!list) return;
+  const cnt = {}; let none = 0;
+  contacts.forEach(c=>{ if(c.graduated||c.pendingApproval) return; if(c.financialStatus) cnt[c.financialStatus] = (cnt[c.financialStatus]||0)+1; else none++; });
+  const opts = [...new Set([...financialStatusOptions, ...Object.keys(cnt)])];
+  const gs = groups.filter(g=>!g.special);
+  fbox.innerHTML = `<div class="row wrap" style="gap:6px">${opts.map(o=>`<button class="chip ${finSt.sel.has(o)?"active":""}" data-fs="${cardEsc(o)}">${cardEsc(o)} (${cnt[o]||0})</button>`).join("")}<button class="chip ${finSt.sel.has("__none")?"active":""}" data-fs="__none">بدون تحديد (${none})</button></div>`
+    + (gs.length ? `<div class="row wrap" style="gap:6px;margin-top:8px"><button class="chip ${finSt.groups.size===0?"active":""}" data-fg="all">كل المجموعات</button>${gs.map(g=>`<button class="chip ${finSt.groups.has(g.id)?"active":""}" data-fg="${g.id}">${cardEsc(g.name)}</button>`).join("")}</div>` : "");
+  const rows = finStRows();
+  document.getElementById("finStCount").textContent = finSt.sel.size ? `العدد: ${rows.length}` : `اللي ليهم حالة محددة: ${rows.length}`;
+  list.innerHTML = rows.length===0 ? `<div class="muted">مفيش أسامي بالفلتر ده</div>` : rows.map(c=>{
+    const g = groups.find(x=>x.id===c.group);
+    return `<div class="list-item" data-fs-open="${c.id}" style="cursor:pointer">
+      ${avatarHTML(c.name, c.photoUrl)}
+      <div class="grow">
+        <div class="item-name">${cardEsc(c.name||"")}</div>
+        <div class="item-sub">${c.financialStatus?`💰 ${cardEsc(c.financialStatus)}`:"💰 بدون تحديد"}${g?` · ${cardEsc(g.name)}`:""}${c.assignedToName?` · 👤 ${cardEsc(c.assignedToName)}`:""}${c.financialStatusNote?` · 📝 ${cardEsc(c.financialStatusNote)}`:""}</div>
+      </div>
+    </div>`;
+  }).join("");
+}
+function openFinStatus(){
+  openScreenSimple("screen-finstatus");
+  document.querySelectorAll("nav.bottomnav .nav-more").forEach(x=>x.classList.remove("active"));
+  renderFinStatus();
+}
+document.getElementById("finStFilters").addEventListener("click", e=>{
+  const b = e.target.closest("[data-fs]");
+  if(b){ const v = b.dataset.fs; if(finSt.sel.has(v)) finSt.sel.delete(v); else finSt.sel.add(v); renderFinStatus(); return; }
+  const g = e.target.closest("[data-fg]"); if(!g) return;
+  const id = g.dataset.fg; if(id==="all") finSt.groups.clear(); else if(finSt.groups.has(id)) finSt.groups.delete(id); else finSt.groups.add(id);
+  renderFinStatus();
+});
+document.getElementById("finStList").addEventListener("click", e=>{ const r = e.target.closest("[data-fs-open]"); if(r) openEditModal(r.dataset.fsOpen); });
 const absTab = {mine:false, servant:"", groups:new Set(), sel:new Set(), meetingId:"", view:"meeting"};
 function absMeetName(m){ const n = (m&&m.name)||""; return (myService==="ابتدائي" && /^\s*(ال)?اجتماع\s*$/.test(n)) ? "مدارس الأحد" : n; }
 function absTwoMeetings(){
@@ -30597,7 +30657,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "361"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "362"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
