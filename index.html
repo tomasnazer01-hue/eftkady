@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v365</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v366</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v365</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v366</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -6626,6 +6626,17 @@ function avatarColor(name){
   for(let i=0;i<s.length;i++) hash = (hash*31 + s.charCodeAt(i)) >>> 0;
   return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
 }
+function addMapBase(map){
+  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 });
+  const o = { maxZoom: 20, subdomains: ['mt0','mt1','mt2','mt3'], attribution: 'Map data © Google' };
+  const road = L.tileLayer('https://{s}.google.com/vt/lyrs=m&hl=ar&x={x}&y={y}&z={z}', o);
+  const sat = L.tileLayer('https://{s}.google.com/vt/lyrs=s&hl=ar&x={x}&y={y}&z={z}', o);
+  const hyb = L.tileLayer('https://{s}.google.com/vt/lyrs=y&hl=ar&x={x}&y={y}&z={z}', o);
+  let first = road; try{ const sv = localStorage.getItem("visitMapBase"); if(sv==="osm") first=osm; else if(sv==="sat") first=sat; else if(sv==="hyb") first=hyb; }catch(_){}
+  first.addTo(map);
+  L.control.layers({"🗺️ جوجل مابس":road,"🛰️ جوجل — قمر صناعي":sat,"🛰️🏷️ جوجل — قمر صناعي بأسماء":hyb,"🧭 OpenStreetMap":osm}, null, {position:"topleft", collapsed:true}).addTo(map);
+  map.on("baselayerchange", e=>{ try{ localStorage.setItem("visitMapBase", e.layer===osm?"osm":e.layer===sat?"sat":e.layer===hyb?"hyb":"road"); }catch(_){} });
+}
 function photoLightbox(src, caption){
   let el = document.getElementById("photoLightbox");
   if(!el){ el = document.createElement("div"); el.id = "photoLightbox"; el.className = "modal-overlay"; el.style.cssText = "align-items:center;justify-content:center;background:rgba(0,0,0,.88);z-index:400;position:fixed"; document.body.appendChild(el); el.addEventListener("click", ()=>el.classList.remove("show")); }
@@ -8841,9 +8852,7 @@ document.getElementById("btnMemberPickLocation").addEventListener("click", async
         const startPoint = pendingLocation ? [pendingLocation.lat, pendingLocation.lng] : DEFAULT_MAP_CENTER;
         if(!locationPickerMapInstance){
           locationPickerMapInstance = L.map("locationPickerMap").setView(startPoint, pendingLocation?15:11);
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap contributors', maxZoom: 19
-          }).addTo(locationPickerMapInstance);
+          addMapBase(locationPickerMapInstance);
           locationPickerMapInstance.on("click", (e)=>{ placeLocationMarker(e.latlng.lat, e.latlng.lng); });
         } else {
           locationPickerMapInstance.invalidateSize();
@@ -9268,7 +9277,7 @@ document.getElementById("btnPickMyExtraLocation").addEventListener("click", asyn
         const startPoint = pendingLocation ? [pendingLocation.lat, pendingLocation.lng] : DEFAULT_MAP_CENTER;
         if(!locationPickerMapInstance){
           locationPickerMapInstance = L.map("locationPickerMap").setView(startPoint, pendingLocation?15:11);
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '© OpenStreetMap contributors', maxZoom: 19}).addTo(locationPickerMapInstance);
+          addMapBase(locationPickerMapInstance);
           locationPickerMapInstance.on("click", (e)=>{ placeLocationMarker(e.latlng.lat, e.latlng.lng); });
         } else {
           locationPickerMapInstance.invalidateSize();
@@ -9300,7 +9309,7 @@ document.getElementById("btnPickMyLocation").addEventListener("click", async ()=
         const startPoint = pendingLocation ? [pendingLocation.lat, pendingLocation.lng] : DEFAULT_MAP_CENTER;
         if(!locationPickerMapInstance){
           locationPickerMapInstance = L.map("locationPickerMap").setView(startPoint, pendingLocation?15:11);
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '© OpenStreetMap contributors', maxZoom: 19}).addTo(locationPickerMapInstance);
+          addMapBase(locationPickerMapInstance);
           locationPickerMapInstance.on("click", (e)=>{ placeLocationMarker(e.latlng.lat, e.latlng.lng); });
         } else {
           locationPickerMapInstance.invalidateSize();
@@ -14363,9 +14372,7 @@ document.getElementById("btnPickLocation").addEventListener("click", async ()=>{
         const startPoint = pendingLocation ? [pendingLocation.lat, pendingLocation.lng] : DEFAULT_MAP_CENTER;
         if(!locationPickerMapInstance){
           locationPickerMapInstance = L.map("locationPickerMap").setView(startPoint, pendingLocation?15:11);
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap contributors', maxZoom: 19
-          }).addTo(locationPickerMapInstance);
+          addMapBase(locationPickerMapInstance);
           locationPickerMapInstance.on("click", (e)=>{
             placeLocationMarker(e.latlng.lat, e.latlng.lng);
           });
@@ -26387,7 +26394,7 @@ async function openServantLocationPicker(uid){
       const startPoint = pendingLocation ? [pendingLocation.lat, pendingLocation.lng] : DEFAULT_MAP_CENTER;
       if(!locationPickerMapInstance){
         locationPickerMapInstance = L.map("locationPickerMap").setView(startPoint, pendingLocation?15:11);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap contributors', maxZoom:19}).addTo(locationPickerMapInstance);
+        addMapBase(locationPickerMapInstance);
         locationPickerMapInstance.on("click", (e)=>{ placeLocationMarker(e.latlng.lat, e.latlng.lng); });
       } else { locationPickerMapInstance.invalidateSize(); locationPickerMapInstance.setView(startPoint, pendingLocation?15:11); }
       if(pendingLocation) placeLocationMarker(pendingLocation.lat, pendingLocation.lng, true);
@@ -27537,7 +27544,7 @@ document.getElementById("btnStreetSetLoc").addEventListener("click", async ()=>{
       const startPoint = pendingLocation ? [pendingLocation.lat, pendingLocation.lng] : DEFAULT_MAP_CENTER;
       if(!locationPickerMapInstance){
         locationPickerMapInstance = L.map("locationPickerMap").setView(startPoint, pendingLocation?16:11);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap contributors', maxZoom:19}).addTo(locationPickerMapInstance);
+        addMapBase(locationPickerMapInstance);
         locationPickerMapInstance.on("click", e=>placeLocationMarker(e.latlng.lat, e.latlng.lng));
       } else { locationPickerMapInstance.invalidateSize(); locationPickerMapInstance.setView(startPoint, pendingLocation?16:11); }
       if(pendingLocation) placeLocationMarker(pendingLocation.lat, pendingLocation.lng, true);
@@ -27722,7 +27729,7 @@ async function blOpenPicker(ids, label){
       const start = located.length ? [located.reduce((a,c)=>a+c.location.lat,0)/located.length, located.reduce((a,c)=>a+c.location.lng,0)/located.length] : DEFAULT_MAP_CENTER;
       if(!locationPickerMapInstance){
         locationPickerMapInstance = L.map("locationPickerMap").setView(start, located.length?14:11);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap contributors', maxZoom:19}).addTo(locationPickerMapInstance);
+        addMapBase(locationPickerMapInstance);
         locationPickerMapInstance.on("click", e=>placeLocationMarker(e.latlng.lat, e.latlng.lng));
       } else { locationPickerMapInstance.invalidateSize(); locationPickerMapInstance.setView(start, located.length?14:11); }
       if(locationPickerMarker){ locationPickerMapInstance.removeLayer(locationPickerMarker); locationPickerMarker = null; }
@@ -27844,7 +27851,7 @@ document.getElementById("btnSeqStart").addEventListener("click", async ()=>{
     try{
       if(!locationPickerMapInstance){
         locationPickerMapInstance = L.map("locationPickerMap").setView(DEFAULT_MAP_CENTER, 11);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap contributors', maxZoom:19}).addTo(locationPickerMapInstance);
+        addMapBase(locationPickerMapInstance);
         locationPickerMapInstance.on("click", e=>placeLocationMarker(e.latlng.lat, e.latlng.lng));
       }
       seqShow();
@@ -30683,7 +30690,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "365"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "366"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
