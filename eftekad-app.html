@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v368</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v369</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v368</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v369</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -21801,11 +21801,11 @@ function renderVisitMap(){
     located.forEach(c=>{
       const hv = homeMap.get(c.id);
       const primary = myService==="ابتدائي";
-      const color = homeVisitColor(hv);
+      const color = c.needsHomeVisit ? "#B23B3B" : homeVisitColor(hv);   // محتاج افتقاد منزلي = أحمر دايمًا
       const label = primary ? (GRADE_MAP_LABEL[contactGradeKey(c)] || "") : "";
       const sz = primary ? 20 : 12;
       const icon = L.divIcon({
-        html:`<div style="position:relative;width:${sz}px;height:${sz}px;border-radius:50%;background:${color};border:1.5px solid #fff;box-shadow:${visitMapSelectedIds.has(c.id)?'0 0 0 3px #1B2A4A,0 0 0 5px #C9A227':'0 1px 3px rgba(0,0,0,.4)'};color:#fff;font-weight:800;font-size:${primary?11:9}px;line-height:${sz-4}px;text-align:center;font-family:Tajawal,sans-serif">${label}${hv?`<span style="position:absolute;top:-9px;right:-9px;font-size:13px;line-height:1">🏠</span>`:""}</div>`,
+        html:`<div style="position:relative;width:${sz}px;height:${sz}px;border-radius:50%;background:${color};border:1.5px solid #fff;box-shadow:${visitMapSelectedIds.has(c.id)?'0 0 0 3px #1B2A4A,0 0 0 5px #C9A227':(c.needsHomeVisit?'0 0 0 2px #fff,0 0 0 4px #B23B3B':'0 1px 3px rgba(0,0,0,.4)')};color:#fff;font-weight:800;font-size:${primary?11:9}px;line-height:${sz-4}px;text-align:center;font-family:Tajawal,sans-serif">${label}${hv?`<span style="position:absolute;top:-9px;right:-9px;font-size:13px;line-height:1">🏠</span>`:""}</div>`,
         className:"", iconSize:[sz,sz], iconAnchor:[sz/2,sz/2]
       });
       const marker = L.marker([c.location.lat, c.location.lng], {icon}).addTo(visitMapInstance);
@@ -30729,7 +30729,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "368"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "369"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
