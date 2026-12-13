@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v370</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v371</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v370</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v371</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -27278,7 +27278,7 @@ async function runAutoLocationSearch(){
   if(!box && res){ box = document.createElement("div"); box.id = "pickerGuessBox"; box.style.cssText="margin-bottom:6px"; res.parentNode.insertBefore(box, res); }
   if(!box) return;
   const renderBox = (status)=>{
-    box.innerHTML = `<div class="muted" style="margin-bottom:4px;font-size:11.5px">العنوان المقروء: «${cardEsc(addr||"فاضي")}»</div><div class="muted" style="margin-bottom:4px">${status}</div>` + (guesses.length
+    box.innerHTML = `<div class="muted" style="margin-bottom:4px;font-size:11.5px">العنوان المقروء: «${cardEsc(addr||"فاضي")}»${(!seqActive || (seqQueue[seqIdx]||[]).length===1) ? '<button type="button" data-edit-addr="1" title="تعديل العنوان الأساسي" style="border:none;background:#F1E4B8;color:#8a6d15;border-radius:8px;padding:2px 8px;font-size:14px;cursor:pointer;margin-inline-start:6px">✏️</button>' : ""}</div><div class="muted" style="margin-bottom:4px">${status}</div>` + (guesses.length
       ? `<div style="display:flex;flex-wrap:wrap;gap:6px">` + guesses.map((g,k)=>`<button class="chip" data-guess="${k}">${cardEsc(g)}</button>`).join("") + `</div>`
       : `<div class="muted">خانة العنوان فاضية — اكتب العنوان الأول أو دوس على البيت في الخريطة.</div>`);
     box._guesses = guesses;
@@ -27310,6 +27310,31 @@ async function runAutoLocationSearch(){
   }
 }
 let autoLocAddr = null;
+// ✏️ تعديل العنوان الأساسي من جوه شاشة تحديد الموقع
+document.addEventListener("click", async e=>{
+  const b = e.target.closest("[data-edit-addr]"); if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  if(seqActive){
+    const ids = seqQueue[seqIdx]||[]; if(ids.length!==1){ toast("عدّل العنوان من بيانات كل مخدوم لوحده"); return; }
+    const c = contacts.find(x=>x.id===ids[0]); if(!c) return;
+    const v = prompt("✏️ عدّل العنوان الأساسي لـ "+(c.name||""), c.address||""); if(v===null) return;
+    const nv = v.trim(); if(nv===(c.address||"")) return;
+    try{
+      recordUndo(`تعديل عنوان — ${c.name||""}`);
+      await updateDoc(doc(db,"contacts",c.id), {address:nv});
+      const old = c.address||""; c.address = nv;
+      try{ logActivity("تعديل عنوان", `${c.name||""}: ${old} ← ${nv}`); }catch(_){}
+      const sa = document.getElementById("seqAddr"); if(sa) sa.innerHTML = "🏠 "+cardEsc(nv)+`<button type="button" data-edit-addr="1" title="تعديل العنوان الأساسي" style="border:none;background:#F1E4B8;color:#8a6d15;border-radius:8px;padding:2px 8px;font-size:14px;cursor:pointer;margin-inline-start:6px">✏️</button>`;
+      autoLocAddr = nv; toast("✅ اتحفظ العنوان"); runAutoLocationSearch().catch(err=>console.error(err));
+    }catch(err){ console.error(err); toast("تعذر حفظ العنوان — محتاج صلاحية"); }
+  } else {
+    const vis = [...document.querySelectorAll('input[id*="ddress"], textarea[id*="ddress"]')].filter(el=>el.offsetParent!==null && !el.closest("#modalLocationPicker") && !el.classList.contains("servantAddressInput"));
+    const f = vis.find(el=>el.value.trim()) || vis[0];
+    const v = prompt("✏️ عدّل العنوان الأساسي", f ? f.value : (autoLocAddr||"")); if(v===null) return;
+    if(f){ f.value = v.trim(); f.dispatchEvent(new Event("input",{bubbles:true})); f.dispatchEvent(new Event("change",{bubbles:true})); }
+    autoLocAddr = v.trim(); toast("اتعدّل العنوان — هيتحفظ مع حفظ البيانات"); runAutoLocationSearch().catch(err=>console.error(err));
+  }
+}, true);
 const AUTOLOC_VER = "94";
 let autoLocNearFilter = null;
 function autoLocNorm(t){
@@ -27800,7 +27825,7 @@ async function seqShow(){
   const c = grp[0]; if(!c){ seqNext(); return; }
   const stLabel = blStreetOf(c.address).raw || c.address || "";
   document.getElementById("seqInfo").textContent = `(${seqIdx+1}/${seqQueue.length}) ` + (grp.length>1 ? `🛣️ ${stLabel} — ${grp.length} مخدوم ساكنين فيه` : (c.name||""));
-  document.getElementById("seqAddr").textContent = grp.length>1 ? "هيتحط نفس الموقع للمحددين تحت (شيل العلامة عن اللي مش في الشارع ده):" : ("🏠 " + (c.address||""));
+  document.getElementById("seqAddr").innerHTML = grp.length>1 ? "هيتحط نفس الموقع للمحددين تحت (شيل العلامة عن اللي مش في الشارع ده):" : ("🏠 " + cardEsc(c.address||"") + '<button type="button" data-edit-addr="1" title="تعديل العنوان الأساسي" style="border:none;background:#F1E4B8;color:#8a6d15;border-radius:8px;padding:2px 8px;font-size:14px;cursor:pointer;margin-inline-start:6px">✏️</button>');
   seqChecked = new Set(grp.map(x=>x.id));
   const sl = document.getElementById("seqList");
   sl.innerHTML = grp.map(x=>`<label style="display:block;font-size:12.5px;padding:3px 0;border-bottom:1px dashed #ddd"><input type="checkbox" data-seq-c="${x.id}" checked style="width:auto"> <b>${cardEsc(x.name||"")}</b> <span class="muted">— ${cardEsc(x.address||"")}</span></label>`).join("");
@@ -30735,7 +30760,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "370"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "371"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
