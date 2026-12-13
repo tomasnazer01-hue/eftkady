@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v372</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v373</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v372</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v373</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -8479,10 +8479,23 @@ if(window.__memberAppNoId){
     try{ localStorage.setItem("lastMemberDirect", directId); }catch(_){}
     showScreen("member");
     startMemberView(directId);
-  }).catch(err=>{
+  }).catch(async err=>{
     console.error("direct access failed", err);
     if(err.code==="permission-denied"){
-      alert("الرابط ده مش شغّال حاليًا. فيه سببين محتملين:\n\n١) الرابط الشخصي مش مفعّل لهذا الشخص أو الشخص اتمسح — اطلب من الأدمن يبعتلك رابط جديد.\n٢) (للأدمن) قواعد Firestore مش منشورة بآخر نسخة — تأكد إنك دوست Publish.\n\nكود الخطأ: "+err.code);
+      let why = "";
+      try{
+        const r = await fetch("/api/link-status?id="+encodeURIComponent(directId), {cache:"no-store"}); const j = await r.json();
+        why = ({
+          trashed:"المخدوم ده اتحذف (موجود في سلة المحذوفات). اطلب من الأدمن يسترجعه.",
+          not_found:"مفيش مخدوم بالمعرّف ده — الرابط غلط أو الشخص اتمسح نهائيًا. اطلب من الأدمن رابط جديد.",
+          disabled:"الرابط الشخصي لهذا الشخص مقفول. اطلب من الأدمن يفعّله من بيانات المخدوم (توليد ومشاركة الرابط).",
+          graduated:"الشخص ده متخرّج/منقول وروابطه مقفولة. اطلب من الأدمن يراجع حالته.",
+          enabled:"الرابط مفعّل، فالمشكلة في قواعد Firestore (مش منشورة بآخر نسخة). الأدمن لازم يعمل Publish للقواعد.",
+          enabled_graduated:"الرابط مفعّل لكن الشخص متخرّج — اطلب من الأدمن يراجع حالته.",
+          no_admin:"", error:"", bad_id:"الرابط ناقص أو غلط. اطلب من الأدمن يبعتهولك تاني."
+        })[j.status] || "";
+      }catch(_){}
+      alert(why ? ("الرابط ده مش شغّال حاليًا.\n\nالسبب: "+why+"\n\nكود الخطأ: permission-denied") : "الرابط ده مش شغّال حاليًا. فيه سببين محتملين:\n\n١) الرابط الشخصي مش مفعّل لهذا الشخص أو الشخص اتمسح — اطلب من الأدمن يبعتلك رابط جديد.\n٢) (للأدمن) قواعد Firestore مش منشورة بآخر نسخة — تأكد إنك دوست Publish.\n\nكود الخطأ: permission-denied");
     } else {
       alert("حصلت مشكلة تقنية غير متوقعة:\n"+err.code+" — "+err.message);
     }
@@ -30766,7 +30779,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "372"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "373"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
