@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v364</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v365</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v364</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v365</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -21765,9 +21765,15 @@ function renderVisitMap(){
   setTimeout(()=>{
     if(!visitMapInstance){
       visitMapInstance = L.map("visitMapContainer");
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors', maxZoom: 19
-      }).addTo(visitMapInstance);
+      const _osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 });
+      const _gOpt = { maxZoom: 20, subdomains: ['mt0','mt1','mt2','mt3'], attribution: 'Map data © Google' };
+      const _gRoad = L.tileLayer('https://{s}.google.com/vt/lyrs=m&hl=ar&x={x}&y={y}&z={z}', _gOpt);
+      const _gSat  = L.tileLayer('https://{s}.google.com/vt/lyrs=s&hl=ar&x={x}&y={y}&z={z}', _gOpt);
+      const _gHyb  = L.tileLayer('https://{s}.google.com/vt/lyrs=y&hl=ar&x={x}&y={y}&z={z}', _gOpt);
+      let _first = _gRoad; try{ const sv = localStorage.getItem("visitMapBase"); if(sv==="osm") _first=_osm; else if(sv==="sat") _first=_gSat; else if(sv==="hyb") _first=_gHyb; }catch(_){}
+      _first.addTo(visitMapInstance);
+      L.control.layers({"🗺️ جوجل مابس":_gRoad,"🛰️ جوجل — قمر صناعي":_gSat,"🛰️🏷️ جوجل — قمر صناعي بأسماء":_gHyb,"🧭 OpenStreetMap":_osm}, null, {position:"topleft", collapsed:true}).addTo(visitMapInstance);
+      visitMapInstance.on("baselayerchange", e=>{ try{ localStorage.setItem("visitMapBase", e.layer===_osm?"osm":e.layer===_gSat?"sat":e.layer===_gHyb?"hyb":"road"); }catch(_){} });
       stLblAttach(visitMapInstance);
     } else {
       visitMapInstance.eachLayer(layer=>{ if(layer instanceof L.Marker && !layer._stLbl) visitMapInstance.removeLayer(layer); });
@@ -30677,7 +30683,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "364"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "365"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
