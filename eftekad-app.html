@@ -16217,7 +16217,7 @@ document.getElementById("globalSearchInput").addEventListener("input", (e)=>{
   const wrap = document.getElementById("globalSearchResults");
   if(q.length<2){ wrap.innerHTML = `<div class="muted">اكتب حرفين على الأقل عشان تبدأ البحث</div>`; return; }
 
-  const matchedContacts = contacts.filter(c=>(c.name||"").toLowerCase().arIncludes(q) || (c.phone||"").includes(q)).slice(0,15);
+  const matchedContacts = contacts.filter(c=>(c.name||"").toLowerCase().arIncludes(q) || (c.phone||"").includes(q) || (c.phone2||"").includes(q) || (c.husbandName||"").toLowerCase().arIncludes(q) || (c.wifeName||"").toLowerCase().arIncludes(q) || (c.husbandPhone||"").includes(q) || (c.wifePhone||"").includes(q)).slice(0,15);
   const matchedTrips = trips.filter(t=>(t.title||"").toLowerCase().arIncludes(q)).slice(0,10);
   const matchedPlans = servicePlans.filter(p=>(p.title||"").toLowerCase().arIncludes(q)).slice(0,10);
   const matchedQuestions = quizQuestions.filter(qq=>(qq.questionText||"").toLowerCase().arIncludes(q) || (qq.topic||"").toLowerCase().arIncludes(q)).slice(0,10);
@@ -16233,7 +16233,7 @@ document.getElementById("globalSearchInput").addEventListener("input", (e)=>{
     html += matchedContacts.map(c=>`
       <div class="list-item" style="cursor:pointer" data-goto-contact="${c.id}">
         ${avatarHTML(c.name, c.photoUrl)}
-        <div class="grow"><div class="item-name">${c.name}</div><div class="item-sub">${c.phone}</div></div>
+        <div class="grow"><div class="item-name">${cardEsc(c.name||"")}</div><div class="item-sub">${cardEsc(c.phone||c.husbandPhone||c.wifePhone||"")}</div></div>
       </div>`).join("");
   }
   if(matchedTrips.length){
@@ -16263,9 +16263,15 @@ document.getElementById("globalSearchInput").addEventListener("input", (e)=>{
   wrap.innerHTML = html;
 
   wrap.querySelectorAll("[data-goto-contact]").forEach(el=>el.addEventListener("click", ()=>{
+    const cid = el.dataset.gotoContact;
+    try{ document.activeElement && document.activeElement.blur && document.activeElement.blur(); }catch(_){}
     closeModal("modalGlobalSearch");
-    switchToScreen("screen-contacts");
-    openEditModal(el.dataset.gotoContact);
+    try{ switchToScreen("screen-contacts"); }catch(err){ console.error("switchToScreen", err); }
+    setTimeout(()=>{
+      try{ openEditModal(cid); }
+      catch(err){ console.error("openEditModal", err); toast("تعذر فتح بيانات المخدوم: "+String((err&&err.message)||err).slice(0,80)); }
+      if(!document.getElementById("modalEdit").classList.contains("show")) toast("⚠️ بيانات المخدوم ما اتفتحتش — جرّب تاني أو افتحه من شاشة المخدومين");
+    }, 60);
   }));
   wrap.querySelectorAll("[data-goto-trip]").forEach(el=>el.addEventListener("click", ()=>{
     closeModal("modalGlobalSearch");
@@ -30760,7 +30766,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "371"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "372"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
