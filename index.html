@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v367</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v368</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v367</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v368</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -26594,6 +26594,7 @@ document.getElementById("rolesList").addEventListener("click", async (e)=>{
 
 // ---------------- بحث باسم الشارع داخل الجزء المفتوح من الخريطة ----------------
 // بحث متعدد المصادر: Nominatim + Photon + Overpass (أسماء المحلات والصيدليات من OpenStreetMap)
+const GOOGLE_PLACES_KEY = "AIzaSyCTaFR_8bdmrhytVMHL9YHlwqZWAkm2-HI"; // مفتاح مقيّد بدومين التطبيق من Google Cloud
 async function multiPlaceSearch(text, map){
   const c = map.getCenter(), b = map.getBounds();
   const to = (ms)=>{ const ac = new AbortController(); setTimeout(()=>ac.abort(), ms); return ac.signal; };
@@ -26602,6 +26603,7 @@ async function multiPlaceSearch(text, map){
   const s0 = c.lat-spanLat/2, n0 = c.lat+spanLat/2, w0 = c.lng-spanLng/2, e0 = c.lng+spanLng/2;
   const esc = text.replace(/[.*+?^${}()|[\]\\"]/g, "\\$&");
   const jobs = [
+    (async()=>{ const r = await fetch("https://places.googleapis.com/v1/places:searchText", {method:"POST", headers:{"Content-Type":"application/json","X-Goog-Api-Key":GOOGLE_PLACES_KEY,"X-Goog-FieldMask":"places.displayName,places.formattedAddress,places.location"}, body:JSON.stringify({textQuery:text, languageCode:"ar", regionCode:"EG", maxResultCount:10, locationBias:{circle:{center:{latitude:c.lat,longitude:c.lng}, radius:Math.min(50000, Math.max(1000, Math.round(Math.hypot((b.getNorth()-b.getSouth())*110540,(b.getEast()-b.getWest())*111320)/2)))}}}), signal:to(9000)}); const j = r.ok ? await r.json() : {places:[]}; return (j.places||[]).filter(x=>x.location).map(x=>({lat:x.location.latitude, lon:x.location.longitude, display_name:[x.displayName&&x.displayName.text, x.formattedAddress].filter(Boolean).join(", "), src:"Google"})); })(),
     (async()=>{ const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=8&bounded=1&viewbox=${vb}&q=${encodeURIComponent(text)}`, {headers:{"Accept-Language":"ar"}, signal:to(9000)}); const j = r.ok ? await r.json() : []; return j.map(it=>({lat:+it.lat, lon:+it.lon, display_name:it.display_name, src:"Nominatim"})); })(),
     (async()=>{ const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&lat=${c.lat}&lon=${c.lng}&limit=10`, {signal:to(9000)}); const j = r.ok ? await r.json() : {features:[]}; return (j.features||[]).map(f=>{ const p=f.properties||{}, g=f.geometry&&f.geometry.coordinates; if(!g) return null; return {lat:g[1], lon:g[0], display_name:[p.name, p.street, p.district||p.suburb, p.city].filter(Boolean).join(", "), src:"Photon"}; }).filter(Boolean); })(),
     (async()=>{
@@ -26627,7 +26629,9 @@ async function multiPlaceSearch(text, map){
   const dist = (a)=>Math.hypot((a.lat-c.lat)*110540, (a.lon-c.lng)*111320*Math.cos(c.lat*Math.PI/180));
   all.sort((a,b2)=>dist(a)-dist(b2));
   const kept = [];
+  all.sort((a,b2)=>(a.src==="Google"?0:1)-(b2.src==="Google"?0:1));
   for(const it of all){ if(!kept.some(k=>Math.hypot((k.lat-it.lat)*110540,(k.lon-it.lon)*111320*Math.cos(it.lat*Math.PI/180))<25)) kept.push(it); }
+  kept.sort((a,b2)=>dist(a)-dist(b2));
   return kept.slice(0,15);
 }
 function setupStreetSearch(key, getMap, onPick){
@@ -30725,7 +30729,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "367"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "368"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
