@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v369</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v370</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v369</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v370</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -26595,8 +26595,8 @@ document.getElementById("rolesList").addEventListener("click", async (e)=>{
 // ---------------- بحث باسم الشارع داخل الجزء المفتوح من الخريطة ----------------
 // بحث متعدد المصادر: Nominatim + Photon + Overpass (أسماء المحلات والصيدليات من OpenStreetMap)
 const GOOGLE_PLACES_KEY = "AIzaSyCTaFR_8bdmrhytVMHL9YHlwqZWAkm2-HI"; // مفتاح مقيّد بدومين التطبيق من Google Cloud
-async function multiPlaceSearch(text, map){
-  const c = map.getCenter(), b = map.getBounds();
+async function multiPlaceSearch(text, map, center){
+  const c = center ? L.latLng(center.lat, center.lng) : map.getCenter(), b = center ? L.latLng(c.lat, c.lng).toBounds(4000) : map.getBounds();
   const to = (ms)=>{ const ac = new AbortController(); setTimeout(()=>ac.abort(), ms); return ac.signal; };
   const vb = [b.getWest(), b.getNorth(), b.getEast(), b.getSouth()].join(",");
   const spanLat = Math.min(b.getNorth()-b.getSouth(), 0.12), spanLng = Math.min(b.getEast()-b.getWest(), 0.12);
@@ -27247,8 +27247,14 @@ async function autoLocSearchGuess(c){
       list = list.filter(it=>autoLocDist(me.lat,me.lng,parseFloat(it.lat),parseFloat(it.lon))<=rad+0.05);
       list.sort((a,b)=>autoLocDist(me.lat,me.lng,+a.lat,+a.lon)-autoLocDist(me.lat,me.lng,+b.lat,+b.lon));
     }
-    if(!list.length){ if(res) res.innerHTML = `<div class="muted">مفيش نتيجة لـ «${cardEsc(c)}» ${me?"في دايرة ٢ كم":""} — جرّب اسم تاني من اللي فوق.</div>`; return; }
-    res.innerHTML = list.map((it,k)=>`<button class="btn btn-ghost btn-block btn-sm" style="text-align:right;margin-bottom:4px;white-space:normal" data-st-i="${k}">📍 ${cardEsc((it.display_name||"").split(",").slice(0,3).join("،"))}</button>`).join("");
+    let shops = false;
+    if(!list.length){   // مفيش شارع بالاسم ده → دوّر في المحلات والأماكن (جوجل + OSM)
+      if(res) res.innerHTML = `<div class="muted">⏳ مفيش شارع بالاسم ده — بدوّر في المحلات والأماكن: ${cardEsc(c)}</div>`;
+      list = await multiPlaceSearch(c, map, me || null); shops = true;
+      if(me) list = list.filter(it=>autoLocDist(me.lat,me.lng,it.lat,it.lon)<=rad+0.3);
+    }
+    if(!list.length){ if(res) res.innerHTML = `<div class="muted">مفيش شارع ولا محل بالاسم «${cardEsc(c)}» ${me?"في دايرة ٢ كم":""} — جرّب اسم تاني من اللي فوق.</div>`; return; }
+    res.innerHTML = (shops?`<div class="muted" style="margin-bottom:4px">🏪 نتايج من المحلات والأماكن:</div>`:"") + list.map((it,k)=>`<button class="btn btn-ghost btn-block btn-sm" style="text-align:right;margin-bottom:4px;white-space:normal" data-st-i="${k}">${shops?"🏪":"📍"} ${cardEsc((it.display_name||"").split(",").slice(0,3).join("،"))}${it.src?` <span class="muted" style="font-size:11px">· ${it.src}</span>`:""}</button>`).join("");
     res._list = list;
     const top = list[0], lat = parseFloat(top.lat), lng = parseFloat(top.lon);
     map.setView([lat,lng], 17);
@@ -30729,7 +30735,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "369"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "370"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
