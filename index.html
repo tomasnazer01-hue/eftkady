@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v366</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v367</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v366</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v367</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -4330,7 +4330,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
       <p class="muted" style="margin-top:0">دوس على أي مكان في الخريطة عشان تحدد موقع البيت، أو استخدم موقعك الحالي لو انت واقف قدام البيت.</p>
       <button class="btn btn-outline btn-block btn-sm" id="btnUseMyLocation" style="margin-bottom:6px">📡 استخدام موقعي الحالي</button>
       <p class="muted" style="font-size:11px;margin:0 0 10px">لو الزرار ده مش بيفتح صلاحية الموقع: افتح الرابط في متصفح Chrome أو Safari مش من جوه واتساب مباشرة (فيه قايمة "..." فوق تقدر تختار منها "فتح في المتصفح"). أو ببساطة دوس على مكان بيتك في الخريطة تحت بإصبعك.</p>
-      <div class="row" style="gap:6px;margin-bottom:6px"><input type="search" id="pickerStreetQ" placeholder="🔍 ابحث باسم الشارع (في الجزء المفتوح بس)" style="flex:1" /><button class="btn btn-gold btn-sm" id="pickerStreetBtn">بحث</button></div><div id="pickerStreetRes" style="max-height:150px;overflow-y:auto;margin-bottom:6px"></div>
+      <div class="row" style="gap:6px;margin-bottom:6px"><input type="search" id="pickerStreetQ" placeholder="🔍 ابحث باسم شارع / محل / صيدلية (في الجزء المفتوح)" style="flex:1" /><button class="btn btn-gold btn-sm" id="pickerStreetBtn">بحث</button></div><div id="pickerStreetRes" style="max-height:150px;overflow-y:auto;margin-bottom:6px"></div>
       <div id="blLineBox" style="display:none;background:#FBF3D9;border:1.5px solid var(--gold);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:12.5px">
         <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="blLineMode" checked style="width:auto"> <b>رصّ المخدومين على امتداد الشارع</b></label>
         <div id="blLineHint" class="muted" style="margin-top:4px">دوس على الخريطة على <b>بداية</b> الشارع (على الخط الأبيض) وبعدين على <b>نهايته</b>. هيتوزعوا بالتساوي بين النقطتين بالترتيب حسب رقم العمارة.</div>
@@ -26593,6 +26593,43 @@ document.getElementById("rolesList").addEventListener("click", async (e)=>{
 
 
 // ---------------- بحث باسم الشارع داخل الجزء المفتوح من الخريطة ----------------
+// بحث متعدد المصادر: Nominatim + Photon + Overpass (أسماء المحلات والصيدليات من OpenStreetMap)
+async function multiPlaceSearch(text, map){
+  const c = map.getCenter(), b = map.getBounds();
+  const to = (ms)=>{ const ac = new AbortController(); setTimeout(()=>ac.abort(), ms); return ac.signal; };
+  const vb = [b.getWest(), b.getNorth(), b.getEast(), b.getSouth()].join(",");
+  const spanLat = Math.min(b.getNorth()-b.getSouth(), 0.12), spanLng = Math.min(b.getEast()-b.getWest(), 0.12);
+  const s0 = c.lat-spanLat/2, n0 = c.lat+spanLat/2, w0 = c.lng-spanLng/2, e0 = c.lng+spanLng/2;
+  const esc = text.replace(/[.*+?^${}()|[\]\\"]/g, "\\$&");
+  const jobs = [
+    (async()=>{ const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=8&bounded=1&viewbox=${vb}&q=${encodeURIComponent(text)}`, {headers:{"Accept-Language":"ar"}, signal:to(9000)}); const j = r.ok ? await r.json() : []; return j.map(it=>({lat:+it.lat, lon:+it.lon, display_name:it.display_name, src:"Nominatim"})); })(),
+    (async()=>{ const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&lat=${c.lat}&lon=${c.lng}&limit=10`, {signal:to(9000)}); const j = r.ok ? await r.json() : {features:[]}; return (j.features||[]).map(f=>{ const p=f.properties||{}, g=f.geometry&&f.geometry.coordinates; if(!g) return null; return {lat:g[1], lon:g[0], display_name:[p.name, p.street, p.district||p.suburb, p.city].filter(Boolean).join(", "), src:"Photon"}; }).filter(Boolean); })(),
+    (async()=>{
+      const q = `[out:json][timeout:15];nwr["name"~"${esc}",i](${s0},${w0},${n0},${e0});out center 25;`;
+      const q2 = `[out:json][timeout:15];nwr["name:ar"~"${esc}",i](${s0},${w0},${n0},${e0});out center 25;`;
+      for(const ep of ["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"]){
+        try{
+          const out = [];
+          for(const qq of [q,q2]){
+            const r = await fetch(ep, {method:"POST", body:"data="+encodeURIComponent(qq), headers:{"Content-Type":"application/x-www-form-urlencoded"}, signal:to(14000)});
+            if(!r.ok) throw new Error("ov "+r.status);
+            const j = await r.json();
+            (j.elements||[]).forEach(el=>{ const lat = el.lat ?? (el.center&&el.center.lat), lon = el.lon ?? (el.center&&el.center.lon); const t = el.tags||{}; if(lat==null||lon==null) return; out.push({lat, lon, display_name:[t["name:ar"]||t.name, t.amenity||t.shop||"", t["addr:street"]||""].filter(Boolean).join(", "), src:"OSM"}); });
+          }
+          return out;
+        }catch(_){}
+      }
+      return [];
+    })()
+  ];
+  const settled = await Promise.allSettled(jobs);
+  let all = []; settled.forEach(x=>{ if(x.status==="fulfilled") all = all.concat(x.value||[]); });
+  const dist = (a)=>Math.hypot((a.lat-c.lat)*110540, (a.lon-c.lng)*111320*Math.cos(c.lat*Math.PI/180));
+  all.sort((a,b2)=>dist(a)-dist(b2));
+  const kept = [];
+  for(const it of all){ if(!kept.some(k=>Math.hypot((k.lat-it.lat)*110540,(k.lon-it.lon)*111320*Math.cos(it.lat*Math.PI/180))<25)) kept.push(it); }
+  return kept.slice(0,15);
+}
 function setupStreetSearch(key, getMap, onPick){
   const q = document.getElementById(key+"StreetQ"), btn = document.getElementById(key+"StreetBtn"), res = document.getElementById(key+"StreetRes");
   const run = async ()=>{
@@ -26603,11 +26640,9 @@ function setupStreetSearch(key, getMap, onPick){
     const vb = [b.getWest(), b.getNorth(), b.getEast(), b.getSouth()].join(",");
     res.innerHTML = `<div class="muted">⏳ جاري البحث...</div>`;
     try{
-      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=8&bounded=1&viewbox=${vb}&q=${encodeURIComponent(text)}`;
-      const r = await fetch(url, {headers:{"Accept-Language":"ar"}});
-      const list = r.ok ? await r.json() : [];
+      const list = key==="picker" ? await multiPlaceSearch(text, map) : await (async()=>{ const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=8&bounded=1&viewbox=${vb}&q=${encodeURIComponent(text)}`, {headers:{"Accept-Language":"ar"}}); return r.ok ? await r.json() : []; })();
       if(!list.length){ res.innerHTML = `<div class="muted">مفيش نتيجة بالاسم ده في الجزء المفتوح. جرّب تصغّر الخريطة (zoom out) أو غيّر الكتابة.</div>`; return; }
-      res.innerHTML = list.map((it,i)=>`<button class="btn btn-ghost btn-block btn-sm" style="text-align:right;margin-bottom:4px;white-space:normal" data-st-i="${i}">📍 ${cardEsc((it.display_name||"").split(",").slice(0,3).join("،"))}</button>`).join("");
+      res.innerHTML = list.map((it,i)=>`<button class="btn btn-ghost btn-block btn-sm" style="text-align:right;margin-bottom:4px;white-space:normal" data-st-i="${i}">📍 ${cardEsc((it.display_name||"").split(",").slice(0,3).join("،"))}${it.src?` <span class="muted" style="font-size:11px">· ${it.src}</span>`:""}</button>`).join("");
       res._list = list;
     }catch(err){ console.error(err); res.innerHTML = `<div class="muted">تعذر البحث — تأكد من الإنترنت</div>`; }
   };
@@ -30690,7 +30725,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "366"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "367"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
