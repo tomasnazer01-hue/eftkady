@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v373</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v374</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v373</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v374</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -4000,6 +4000,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
         <option value="pending">⏳ بانتظار الافتقاد</option>
         <option value="visited">✅ تم الافتقاد</option>
       </select>
+      <div id="editVisitLogBox" style="display:none;margin-top:10px;padding:10px;border:1.5px solid var(--line);border-radius:12px"></div>
       <div id="editVisitMethodBox" style="display:none;margin-top:8px">
         <label class="field-label">وسيلة الافتقاد</label>
         <select id="editVisitMethod">
@@ -10324,6 +10325,42 @@ function updateEditPhotoPreview(name, photoUrl){
     document.getElementById("editPhotoRemoveRow").style.display = "none";
   }
 }
+// سجل افتقاد المخدوم + مسح أي تسجيل اتعمل بالغلط (بيرجّع حالته لآخر افتقاد باقي، أو "لسه ما اتفتقدش")
+function renderEditVisitLog(id){
+  const box = document.getElementById("editVisitLogBox"); if(!box) return;
+  const logs = visitationLog.filter(v=>v.contactId===id).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+  if(!logs.length){ box.style.display = "none"; box.innerHTML = ""; return; }
+  box.style.display = "block";
+  box.innerHTML = `<div style="font-weight:700;margin-bottom:6px">📜 سجل الافتقاد (${logs.length})</div>` + logs.map(v=>{
+    const who = (v.servantNames&&v.servantNames.length) ? v.servantNames.join("، ") : (v.recordedBy||"");
+    return `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)">
+      <div style="font-size:13px;min-width:0"><div>${cardEsc(v.method||"")} · ${cardEsc(v.date||"")}</div><div class="muted" style="font-size:11.5px;word-break:break-word">${cardEsc(who)}</div></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-del-vlog="${v.id}" style="color:#B23B3B;white-space:nowrap">🗑️ امسح</button>
+    </div>`;
+  }).join("");
+}
+document.getElementById("editVisitLogBox")?.addEventListener("click", async ev=>{
+  const b = ev.target.closest("[data-del-vlog]"); if(!b) return;
+  const lid = b.dataset.delVlog, v = visitationLog.find(x=>x.id===lid); if(!v) return;
+  const cid = v.contactId, c = contacts.find(x=>x.id===cid); if(!c) return;
+  const rest = visitationLog.filter(x=>x.contactId===cid && x.id!==lid && x.date).sort((a,b2)=>String(b2.date).localeCompare(String(a.date)))[0];
+  if(!confirm(`تمسح تسجيل «${v.method||""}» بتاريخ ${v.date||""}؟\n\n${rest ? "حالة الافتقاد هترجع لآخر تسجيل باقي ("+(rest.method||"")+" "+rest.date+")." : "ده آخر تسجيل — المخدوم هيرجع «لسه ما اتفتقدش»."}\n\n(تقدر تتراجع من الإعدادات ← كل العمليات)`)) return;
+  try{
+    recordUndo(`مسح تسجيل افتقاد — ${c.name||""}`);
+    const batch = writeBatch(db);
+    batch.delete(doc(db,"visitationLog",lid));
+    if(rest) batch.update(doc(db,"contacts",cid), {visited:true, visitMethod:rest.method||"زيارة منزلية", visitedAt: Timestamp.fromDate(new Date(rest.date+"T12:00:00")), visitedBy: rest.recordedBy||""});
+    else batch.update(doc(db,"contacts",cid), {visited:false, visitMethod:null, visitedAt:null, visitedBy:null});
+    await batch.commit();
+    try{ logActivity("مسح تسجيل افتقاد", `${c.name||""} — ${v.method||""} ${v.date||""}`); }catch(_){}
+    toast("اتمسح التسجيل ✅");
+    visitationLog = visitationLog.filter(x=>x.id!==lid);
+    if(rest){ c.visited = true; c.visitMethod = rest.method||"زيارة منزلية"; } else { c.visited = false; c.visitMethod = null; }
+    try{ document.getElementById("editVisited").value = c.visited ? "visited":"pending"; document.getElementById("editVisitMethodBox").style.display = c.visited ? "block":"none"; }catch(_){}
+    renderEditVisitLog(cid);
+    try{ renderContacts(); renderVisitMap(); renderVisitMapNotVisited(); renderVisitMapPickList(); }catch(_){}
+  }catch(err){ console.error(err); toast("تعذر المسح — تأكد من الصلاحيات والإنترنت"); }
+});
 function openEditModal(id){
   const c = contacts.find(x=>x.id===id);
   if(!c) return;
@@ -10346,6 +10383,7 @@ function openEditModal(id){
   document.getElementById("editVisited").value = c.visited ? "visited":"pending";
   document.getElementById("editVisitMethod").value = c.visitMethod || "زيارة منزلية";
   document.getElementById("editVisitMethodBox").style.display = c.visited ? "block":"none";
+  try{ renderEditVisitLog(id); }catch(err){ console.error(err); }
   document.getElementById("editHomeServantsList").innerHTML = "";
   updateEditHomeServants();
   document.getElementById("editNeedsHomeVisit").checked = !!c.needsHomeVisit;
@@ -30779,7 +30817,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "373"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "374"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
