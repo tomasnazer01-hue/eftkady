@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v374</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v375</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v374</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v375</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -11862,6 +11862,7 @@ function waKWeekStart(){ const d = new Date(); d.setDate(d.getDate() - ((d.getDa
 function waKSenderUid(){ const sv = (document.getElementById("waKServant")||{}).value || "all"; return (sv==="all"||sv==="mine") ? myUid : sv; }
 function waKSenderGender(){ const u = churchServants.find(x=>x.id===waKSenderUid()); return u && (u.gender==="female"||u.gender==="male") ? u.gender : null; }
 let waKOnly = null, runEditCtx = "", waKIncSent = false;
+let waKPin = null; // آخر رسالة اتختارت بإيدك — بتتطبّق على كل اللي بعده
 const waKRand = {}, waKBag = {}, waKPick = {}; // توزيع عشوائي: الرسايل المعلّمة لكل نوع، وشنطة التوزيع، واللي اتختار لكل مخدوم
 let waKThirds = false, waKThirdsInfo = null; // v309: افتقاد النهارده = ثلث ولادي بس (٣ أيام)
 function waKBuildQueue(){
@@ -12017,7 +12018,7 @@ function waKRefresh(){
   document.getElementById("btnWaKStart").disabled = !q.length;
 }
 function waKOpen(only){
-  waKIncSent = false; if(!waKOpen.__keepThirds) waKThirds = false;
+  waKIncSent = false; waKPin = null; waK.lastKey = null; if(!waKOpen.__keepThirds) waKThirds = false;
   waKFromAbsent = !!(only && only.__absent); if(waKFromAbsent) waK.cur = {};
   waKAbsentWord = (only && only.__word) || "";
   waKOnly = (only instanceof Set && only.size) ? only : null;
@@ -12162,6 +12163,9 @@ function waKRender(){
   const gi = mode==="married" ? "💍" : c.gender==="female" ? "👧" : c.gender==="male" ? "👦" : "";
   const title = mode==="married" ? familyLine(c) : (c.name||"");
   const opts = waKOptions(mode, kind);
+  let pinV = null;
+  if(waKPin){ const m = opts.find(o=>(o.text||"").trim()===waKPin.text.trim()); if(m) pinV = m.v; else { opts.unshift({v:"p:pin", label:"📌 "+waKPin.label, text:waKPin.text, cat:"📌 الرسالة المختارة"}); pinV = "p:pin"; } }
+  const lk = (waK.lastKey && waK.lastKey!==key && waK.sent.has(waK.lastKey)) ? waKEntryParse(waK.lastKey) : null;
   const btn = "display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:9px 12px;border-radius:10px;font-size:13.5px;font-weight:700;border:none;cursor:pointer;font-family:inherit";
   const scParent = mode==="parents" ? "👪 ولي الأمر" : "👫 الزوج/الزوجة", scKid = mode==="married" ? "🏠 اسم الأسرة" : "🧒 اسم المخدوم";
   box.innerHTML = `
@@ -12193,6 +12197,7 @@ function waKRender(){
       <button type="button" id="waKNext" style="${btn};background:#1B2A4A;color:#fff;flex:1">${done?"➡️ التالي":"✅ اتبعت — التالي"}</button>
       <button type="button" id="waKSkip" style="${btn};background:#eee;color:#333">⏭️ تخطي</button>
     </div>
+    ${lk && lk.c ? `<div style="text-align:center;margin-top:8px"><button type="button" id="waKNoWaPrev" style="${btn};background:#FFF3D6;color:#8a5a00;padding:8px 14px;white-space:normal">🚫 مفيش واتس اب للرقم السابق (${cardEsc(firstName(lk.c.name||""))})</button></div>` : ""}
     <div style="display:flex;gap:8px;margin-top:8px;justify-content:center">
       <button type="button" id="waKNoWa" style="${btn};background:#FBE4E4;color:#B23B3B;padding:6px 14px">🚫 مفيش واتس اب</button>
       <button type="button" id="waKExit" style="${btn};background:#FBE4E4;color:#B23B3B;padding:6px 14px">✖ خروج</button>
@@ -12201,7 +12206,7 @@ function waKRender(){
   if(_waKKeepScroll){ const ks = _waKKeepScroll; _waKKeepScroll = null; const l = box.querySelector("#waKList"); if(l) l.scrollTop = ks.list; const se = document.scrollingElement; if(se) se.scrollTop = ks.page; }
   $("waKEdit").onclick = ()=>{ runEditCtx = "wak"; openEditModal(c.id); };
   const sw = $("waKSw"), ta = $("waKMsg");
-  const load = ()=>{ sw.value = waK.cur[ck]; if(sw.value!==waK.cur[ck]){ sw.selectedIndex = 0; waK.cur[ck] = sw.value; } const _o = opts.find(x=>x.v===waK.cur[ck]) || opts[0]; ta.value = waKFill(_o && _o.extra ? fillTemplate(_o.text||"", c) : waKBase(mode, kind), c, r); };
+  const load = ()=>{ sw.value = waK.cur[ck]; if(sw.value!==waK.cur[ck]){ sw.selectedIndex = 0; waK.cur[ck] = sw.value; } const _o = opts.find(x=>x.v===waK.cur[ck]) || opts[0]; ta.value = waKFill(_o && (_o.extra||_o.v==="p:pin") ? (_o.extra ? fillTemplate(_o.text||"", c) : _o.text) : waKBase(mode, kind), c, r); };
   if(!waK.cur[ck]) waK.cur[ck] = waKFromAbsent ? "d:"+waKBaseLen(mode, kind) : "d:0";
   // 🎲 توزيع عشوائي: لو معلّم على رسايل، كل مخدوم ياخد واحدة منهم (من غير تكرار قبل ما يخلصوا كلهم)
   const rset = waKRand[ck] || (waKRand[ck] = new Set());
@@ -12214,8 +12219,9 @@ function waKRender(){
       waKBag[ck] = bag; const pick = bag.shift(); waKPick[key] = pick; waK.cur[ck] = pick;
     }
   }
+  if(!rset.size && pinV) waK.cur[ck] = pinV;
   box.querySelector("#waKRandNote").textContent = rset.size ? `🎲 توزيع عشوائي على ${rset.size} رسالة — كل مخدوم بياخد رسالة مختلفة` : "علّم ✔ على أكتر من رسالة علشان تتوزّع عشوائي على المخدومين";
-  box.querySelectorAll("#waKList [data-r]").forEach(i=>i.onchange = ()=>{ if(i.checked) rset.add(i.dataset.r); else rset.delete(i.dataset.r); waKBag[ck] = []; delete waKPick[key]; const l = box.querySelector("#waKList"); _waKKeepScroll = {list: l ? l.scrollTop : 0, page: document.scrollingElement ? document.scrollingElement.scrollTop : 0}; waKRender(); });
+  box.querySelectorAll("#waKList [data-r]").forEach(i=>i.onchange = ()=>{ waKPin = null; if(i.checked) rset.add(i.dataset.r); else rset.delete(i.dataset.r); waKBag[ck] = []; delete waKPick[key]; const l = box.querySelector("#waKList"); _waKKeepScroll = {list: l ? l.scrollTop : 0, page: document.scrollingElement ? document.scrollingElement.scrollTop : 0}; waKRender(); });
   load();
   const first = firstName(r.name||"");
   wireShortcuts(box, ta, {
@@ -12223,7 +12229,12 @@ function waKRender(){
     kid: mode==="married" ? familyLine(c) : firstName(c.name||""),
     servant: myServantSign()});
   const paint = ()=>{ box.querySelectorAll("#waKList [data-v]").forEach(b=>{ const on = b.dataset.v===sw.value; b.style.borderColor = on ? "#25D366" : ""; b.style.background = on ? "#E8F8EE" : "#fff"; }); };
-  sw.onchange = ()=>{ waK.cur[ck] = sw.value; if(rset.size) waKPick[key] = sw.value; load(); paint(); };
+  sw.onchange = ()=>{
+    // اختيار رسالة معينة = بتتبعت لكل اللي بعده كمان (ويقف التوزيع العشوائي)
+    const _po = opts.find(x=>x.v===sw.value);
+    if(_po) waKPin = {text:_po.text||"", label:(_po.label||"").replace(/^[^\p{L}\p{N}]+/u,"").slice(0,40)};
+    if(rset.size){ rset.clear(); waKBag[ck] = []; delete waKPick[key]; box.querySelectorAll("#waKList [data-r]").forEach(i=>{ i.checked = false; }); const nt = box.querySelector("#waKRandNote"); if(nt) nt.textContent = "📌 الرسالة المختارة هتتبعت لكل اللي بعده"; }
+    waK.cur[ck] = sw.value; load(); paint(); };
   box.querySelectorAll("#waKList [data-v]").forEach(b=>b.onclick = ()=>{ sw.value = b.dataset.v; sw.onchange(); });
   paint();
   const step = d=>{ const i = Math.max(0, sw.selectedIndex); sw.selectedIndex = (i+d+opts.length)%opts.length; sw.onchange(); };
@@ -12232,12 +12243,24 @@ function waKRender(){
   const markSent = ()=>{ if(waK.sent.has(key)) return; waK.sent.add(key); const f = waKField(r);
     c[f] = {...(c[f]||{}), [r.type]: todayStr()}; c[f+"Ts"] = {...(c[f+"Ts"]||{}), [r.type]: Date.now()}; c[f+"Ph"] = {...(c[f+"Ph"]||{}), [r.type]: r.phone}; waKSentPhones.add(waKPhoneNorm(r.phone)); _waKHeld.t = 0; wagRecord();
     setDoc(doc(db,"contacts",c.id), {[f]: {[r.type]: todayStr()}, [f+"Ts"]: {[r.type]: Date.now()}, [f+"Ph"]: {[r.type]: r.phone}}, {merge:true}).catch(err=>console.error(f, err)); };
-  $("waKSend").onclick = ()=>{ if(wagBlocked()) return; try{ ensureDirectAccess(c); }catch(_){} window.open(waLink(r.phone, ta.value), "_blank"); markSent(); waK.idx++; waKRender(); };
+  $("waKSend").onclick = ()=>{ if(wagBlocked()) return; try{ ensureDirectAccess(c); }catch(_){} window.open(waLink(r.phone, ta.value), "_blank"); markSent(); waK.lastKey = key; waK.idx++; waKRender(); };
   $("waKNext").onclick = ()=>{ if(!done){ if(wagBlocked()) return; markSent(); } waK.idx++; waKRender(); };
   wagWire(box, done ? ["waKSend"] : ["waKSend","waKNext"], waKRenderKeep);
   $("waKSkip").onclick = ()=>{ waK.idx++; waKRender(); };
   $("waKPrev").onclick = ()=>{ if(waK.idx>0){ waK.dir = -1; waK.idx--; waKRender(); } };
   $("waKExit").onclick = waKExit;
+  const nwp = $("waKNoWaPrev");
+  if(nwp) nwp.onclick = async ()=>{
+    const lkey = waK.lastKey, {c:pc, r:pr} = waKEntryParse(lkey); if(!pc || !pr) return;
+    try{
+      const f = waKField(pr);
+      await updateDoc(doc(db,"contacts",pc.id), {noWhatsapp:true}); pc.noWhatsapp = true;
+      setDoc(doc(db,"contacts",pc.id), {[f]:{[pr.type]:null}, [f+"Ts"]:{[pr.type]:null}, [f+"Ph"]:{[pr.type]:null}}, {merge:true}).catch(e=>console.warn(e));
+      [f, f+"Ts", f+"Ph"].forEach(k=>{ pc[k] = {...(pc[k]||{}), [pr.type]: null}; });
+      waK.sent.delete(lkey); waKSentPhones.delete(waKPhoneNorm(pr.phone)); _waKHeld.t = 0; waK.lastKey = null;
+      toast("اتسجّل إن الرقم السابق مفيش عليه واتساب ✅"); waKRender();
+    }catch(e){ console.warn(e); toast("تعذر الحفظ"); }
+  };
   $("waKNoWa").onclick = async ()=>{ try{ await updateDoc(doc(db,"contacts",c.id), {noWhatsapp:true}); c.noWhatsapp = true; toast("اتسجّل إنه مفيش واتساب وهيتخطّى"); waK.idx++; waKRender(); }catch(e){ console.warn(e); toast("تعذر الحفظ"); } };
   const toTpl = ()=>{
     let t = ta.value.trim(); if(!t) return "";
@@ -30817,7 +30840,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "374"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "375"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
