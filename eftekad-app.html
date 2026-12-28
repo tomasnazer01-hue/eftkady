@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v376</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v377</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v376</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v377</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -7609,12 +7609,14 @@ async function startAppListeners(churchCode){
 
   unsubscribers.push(onSnapshot(query(colContacts, where("churchCode","==",churchCode)), snap=>{
     const _wakPhBefore = waKCurPhone();
+    const _maPhBefore = (()=>{ try{ if(typeof maQueue==="undefined" || !maQueue.length || maIdx>=maQueue.length) return ""; const _c = contacts.find(x=>x.id===maQueue[maIdx]); return _c && (maRec(_c)||{}).phone || ""; }catch(_){ return ""; } })();
     contactsRaw = snap.docs.map(d=>({id:d.id, ...d.data()}));
     contactsRaw.sort((a,b)=>String(a.name||a.husbandName||"").arLocale(String(b.name||b.husbandName||""),"ar"));   // كل القوايم تبدأ مرتبة أبجديًا
     contacts = contactsRaw.filter(contactVisibleToMe);
     contactsLoadedOnce = true;
     // لو رقم الشخص المعروض في قايمة الإرسال اتغيّر → حدّث البطاقة بالرقم الجديد (من غير ما نمسح اللي بتكتبه لو الرقم ثابت)
     try{ _waKHeld.t = 0; if(waK.running && waKCurPhone()!==_wakPhBefore){ waKRender(); toast("📱 الرقم اتحدّث"); } }catch(_){}
+    try{ if(typeof maQueue!=="undefined" && maQueue.length && maIdx<maQueue.length && document.getElementById("modalMissingAsk").classList.contains("show") && document.getElementById("maRun").style.display!=="none"){ const _mc = contacts.find(x=>x.id===maQueue[maIdx]); const _mp = _mc && (maRec(_mc)||{}).phone || ""; if(_mp!==_maPhBefore){ maRender(); toast("📱 الرقم اتحدّث"); } } }catch(_){}
     try{ autoFillFatherNames(); }catch(_){}
     if(enrichServantPhones()){ try{ renderRolesList(); }catch(_){} }
     try{ checkMyPhoneGate(); }catch(_){}
@@ -11833,6 +11835,15 @@ function waKRec(c, force){
 const waKLast = (c,r)=> r.mode==="married" ? spouseLastSent(c, r.type) : parentLastSent(c, r.type);
 const waKField = r => r.mode==="married" ? "spouseMsgAt" : "parentMsgAt";
 const waKKindOf = (c,r)=> r.mode==="married" ? r.type : waKKind(c);
+// أحدث رقم للمستلم لحظة الإرسال (من آخر نسخة بيانات) — عشان مانبعتش لرقم قديم حتى لو البطاقة قديمة
+function livePhoneFor(cid, type, fallback){
+  try{
+    const lc = (typeof contactsRaw!=="undefined" ? contactsRaw : contacts).find(x=>x.id===cid); if(!lc) return fallback;
+    const v = type==="mother" ? lc.motherPhone : type==="father" ? lc.fatherPhone : type==="husband" ? lc.husbandPhone : type==="wife" ? lc.wifePhone : type==="self" ? lc.phone : null;
+    return (v && String(v).trim()) ? v : fallback;
+  }catch(_){ return fallback; }
+}
+function liveSendPhone(cid, type, oldPhone){ const ph = livePhoneFor(cid, type, oldPhone); if(waKPhoneNorm(ph)!==waKPhoneNorm(oldPhone)) toast("📱 اتبعت للرقم الجديد"); return ph; }
 // رقم الشخص اللي معروض دلوقتي في قايمة الإرسال (عشان نعرف لو اتعدّل من تحت)
 function waKCurPhone(){ try{ if(!waK.running || waK.idx>=waK.queue.length) return ""; const e = waKEntryParse(waK.queue[waK.idx]); return (e.r && e.r.phone) || ""; }catch(_){ return ""; } }
 function waKEntryParse(key){ const [id,f] = String(key).split("|"); const c = contacts.find(x=>x.id===id); return {c, r: c ? waKRec(c, f||undefined) : null}; }
@@ -12249,7 +12260,7 @@ function waKRender(){
   const markSent = ()=>{ if(waK.sent.has(key)) return; waK.sent.add(key); const f = waKField(r);
     c[f] = {...(c[f]||{}), [r.type]: todayStr()}; c[f+"Ts"] = {...(c[f+"Ts"]||{}), [r.type]: Date.now()}; c[f+"Ph"] = {...(c[f+"Ph"]||{}), [r.type]: r.phone}; waKSentPhones.add(waKPhoneNorm(r.phone)); _waKHeld.t = 0; wagRecord();
     setDoc(doc(db,"contacts",c.id), {[f]: {[r.type]: todayStr()}, [f+"Ts"]: {[r.type]: Date.now()}, [f+"Ph"]: {[r.type]: r.phone}}, {merge:true}).catch(err=>console.error(f, err)); };
-  $("waKSend").onclick = ()=>{ if(wagBlocked()) return; try{ ensureDirectAccess(c); }catch(_){} window.open(waLink(r.phone, ta.value), "_blank"); markSent(); waK.lastKey = key; waK.idx++; waKRender(); };
+  $("waKSend").onclick = ()=>{ if(wagBlocked()) return; try{ ensureDirectAccess(c); }catch(_){} window.open(waLink(liveSendPhone(c.id, r.type, r.phone), ta.value), "_blank"); markSent(); waK.lastKey = key; waK.idx++; waKRender(); };
   $("waKNext").onclick = ()=>{ if(!done){ if(wagBlocked()) return; markSent(); } waK.idx++; waKRender(); };
   wagWire(box, done ? ["waKSend"] : ["waKSend","waKNext"], waKRenderKeep);
   $("waKSkip").onclick = ()=>{ waK.idx++; waKRender(); };
@@ -14990,7 +15001,7 @@ function maRender(){
   const $ = id=>box.querySelector("#"+id);
   $("maEdit").onclick = ()=>{ runEditCtx = "ma"; openEditModal(c.id); };
   { const v = maVars(c, rec); wireShortcuts(box, $("maMsg"), {parent: v.pn || v.who, kid: v.nm, servant: v.sign}); }
-  $("maOpenWa").onclick = ()=>{ if(!maSent.has(c.id) && wagBlocked()) return; ensureDirectAccess(c); window.open(waLink(rec.phone, $("maMsg").value), "_blank"); $("maNext").click(); };
+  $("maOpenWa").onclick = ()=>{ if(!maSent.has(c.id) && wagBlocked()) return; ensureDirectAccess(c); window.open(waLink(liveSendPhone(c.id, rec.who, rec.phone), $("maMsg").value), "_blank"); $("maNext").click(); };
   $("maSaveTpl").onclick = ()=>{ const t = maToTemplate($("maMsg").value, c, rec); if(!t.trim()){ toast("الرسالة فاضية"); return; } saveMsgOv(maKey(), t); };
   $("maNoWa").onclick = async ()=>{
     try{ await updateDoc(doc(db,"contacts",c.id), {noWhatsapp:true}); c.noWhatsapp = true; toast("اتسجّل إنه مفيش واتساب وهيتخطّى"); }catch(e){ console.warn(e); toast("تعذر الحفظ"); }
@@ -18709,7 +18720,7 @@ function bulkNoticeOpen(){
     el.querySelector("#bnSave").onclick = async ()=>{ await saveMsgOv(key, ta.value); };
     el.querySelector("#bnReset").onclick = ()=>{ ta.value = msgDefault(key); upd(); };
     el.querySelector("#bnSkip").onclick = ()=>{ idx++; draw(); };
-    el.querySelector("#bnSend").onclick = ()=>{ try{ ensureDirectAccess(c); }catch(_){} window.open(waLink(r.phone, waKFill(ta.value, c, r)), "_blank"); idx++; draw(); };
+    el.querySelector("#bnSend").onclick = ()=>{ try{ ensureDirectAccess(c); }catch(_){} window.open(waLink(liveSendPhone(c.id, r.type, r.phone), waKFill(ta.value, c, r)), "_blank"); idx++; draw(); };
   };
   draw(); openModal("modalBulkNotice");
 }
@@ -30846,7 +30857,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "376"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "377"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
