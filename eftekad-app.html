@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v378</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v379</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v378</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v379</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -17323,6 +17323,37 @@ document.getElementById("btnExportContactsExcel").addEventListener("click", asyn
     btn.disabled = false; btn.textContent = originalLabel;
   }
 });
+// أكبر واحد في المجموعة: بتاريخ الميلاد لو متسجل للكل، وإلا بالسنة الدراسية (KG1 → سادسة)
+function dupGradeRank(c){
+  const t = String(c.grade || groupName(c.group) || "").toLowerCase().replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/\s+/g,"");
+  const list = [["kg1",0],["kg2",1],["اولي",2],["تانيه",3],["تاني",3],["تالته",4],["تالت",4],["رابعه",5],["رابع",5],["خامسه",6],["خامس",6],["سادسه",7],["سادس",7]];
+  const m = list.find(([k])=>t===k || t.startsWith(k)); return m ? m[1] : -1;
+}
+function dupPickOlder(group){
+  const bd = group.map(c=>c.birthday ? Date.parse(c.birthday+"T00:00:00") : NaN);
+  if(bd.every(x=>!isNaN(x)) && new Set(bd).size>1){ let k = 0; bd.forEach((x,i)=>{ if(x<bd[k]) k = i; }); return group[k]; }
+  const rk = group.map(dupGradeRank);
+  if(rk.some(x=>x<0) || new Set(rk).size<2) return null;
+  let k = 0; rk.forEach((x,i)=>{ if(x>rk[k]) k = i; }); return group[k];
+}
+async function dupMergeInto(primaryId, dupeId){
+  const primary = contacts.find(x=>x.id===primaryId), dupe = contacts.find(x=>x.id===dupeId); if(!primary || !dupe) return 0;
+  const attSnap = await getDocs(query(collection(db,"attendance"), where("contactId","==",dupeId), where("churchCode","==",myChurchCode)));
+  let batch = writeBatch(db), ops = 0;
+  for(const d of attSnap.docs){ batch.update(d.ref, {contactId: primaryId}); if(++ops>=400){ await batch.commit(); batch = writeBatch(db); ops = 0; } }
+  if(ops>0) await batch.commit();
+  const fill = {};
+  ["phone","photoUrl","address","location","motherName","motherPhone","fatherName","fatherPhone","birthday","gender","confessorName","email"].forEach(k=>{ const pv = primary[k], dv = dupe[k]; if((pv===undefined||pv===null||pv==="") && dv!==undefined && dv!==null && dv!=="") fill[k] = dv; });
+  await updateDoc(doc(db,"contacts",primaryId), {
+    ...fill,
+    notes: [...(primary.notes||[]), ...(dupe.notes||[]), {text:`(تم دمج نسخة مكررة من "${dupe.name}" — ${groupName(dupe.group)} — هنا)`, authorEmail:currentUserEmail||"", createdAt:new Date().toISOString()}],
+    totalPoints: (primary.totalPoints||0) + (dupe.totalPoints||0)
+  });
+  const {id:_omit, ...dupeData} = dupe;
+  await moveToTrash("contacts", dupeId, dupeData, dupe.name);
+  logActivity("دمج شخصين مكررين", `${dupe.name} (${groupName(dupe.group)}) → ${primary.name} (${groupName(primary.group)})`, primaryId);
+  return attSnap.docs.length;
+}
 document.getElementById("btnDedupe").addEventListener("click", ()=>{
   const scope = getFilteredContacts();
   dupSelected.clear();
@@ -17362,6 +17393,7 @@ document.getElementById("btnDedupe").addEventListener("click", ()=>{
           <button type="button" data-dup-edit="${c.id}" title="تعديل بياناته" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:none;cursor:pointer;flex-shrink:0;font-size:15px;background:var(--gold-soft);color:var(--gold)">✏️</button>
         </label>
       `).join("")}
+      ${(()=>{ const nn = new Set(group.map(c=>(c.name||"").trim().replace(/\s+/g," ").toLowerCase())); if(nn.size!==1) return ""; const old = dupPickOlder(group); return old ? `<div style="margin-top:8px;text-align:center"><button type="button" class="btn btn-sage btn-sm" data-dup-merge="${group.map(c=>c.id).join(",")}" data-dup-keep="${old.id}">🔗 دمج — يفضل الأكبر سنًا (${cardEsc(groupName(old.group))})</button></div>` : ""; })()}
     </div>`;
 
   document.getElementById("dupPhoneSection").style.display = phoneGroups.length ? "block":"none";
@@ -17372,6 +17404,20 @@ document.getElementById("btnDedupe").addEventListener("click", ()=>{
   document.querySelectorAll("#modalDuplicates [data-dup-edit]").forEach(b=>b.addEventListener("click", e=>{
     e.preventDefault(); e.stopPropagation();
     window.__dupEditId = b.dataset.dupEdit; openEditModal(b.dataset.dupEdit);
+  }));
+  document.querySelectorAll("#modalDuplicates [data-dup-merge]").forEach(b=>b.addEventListener("click", async e=>{
+    e.preventDefault(); e.stopPropagation();
+    const ids = b.dataset.dupMerge.split(","), keepId = b.dataset.dupKeep;
+    const keep = contacts.find(x=>x.id===keepId), others = ids.filter(i=>i!==keepId).map(i=>contacts.find(x=>x.id===i)).filter(Boolean);
+    if(!keep || !others.length) return;
+    if(!confirm(`هيتدمج الكل في «${keep.name}» (${groupName(keep.group)}) — الأكبر سنًا.\nالنسخ التانية (${others.map(o=>groupName(o.group)).join("، ")}) هتتحذف وتفضل في سلة المحذوفات ٣٠ يوم.\nالحضور والنقاط والملاحظات بتتنقل للأساسي.\n\nمتأكد؟`)) return;
+    b.disabled = true; b.textContent = "جاري الدمج...";
+    try{
+      recordUndo(`دمج مكرر — ${keep.name}`);
+      let att = 0; for(const o of others) att += await dupMergeInto(keepId, o.id);
+      toast(`تم الدمج ✅ — ${att} سجل حضور اتنقل`);
+      const card = b.closest(".card"); if(card) card.remove();
+    }catch(err){ console.error(err); toast("تعذر الدمج — تأكد من الصلاحيات"); b.disabled = false; b.textContent = "🔗 حاول تاني"; }
   }));
   document.querySelectorAll("#modalDuplicates .dupChk").forEach(chk=>{
     chk.addEventListener("change", ()=>{
@@ -30862,7 +30908,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "378"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "379"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
