@@ -2904,7 +2904,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
           <button class="btn btn-outline btn-sm" id="btnNoLocFilter">📍 بدون لوكيشن</button>
           <button class="btn btn-gold btn-sm" id="btnSeqFromContacts">▶ حدد الموقع واحد واحد</button>
           <span id="streetFilterActive"></span>
-          <span class="muted" style="font-size:10px;margin-inline-start:auto">v377</span>
+          <span class="muted" style="font-size:10px;margin-inline-start:auto">v378</span>
         </div>
         <div class="row" style="margin-bottom:8px;gap:6px">
           <button class="btn btn-outline btn-sm" id="btnToggleContactFilters">🎛️ فلتر <span id="contactFiltersBadge"></span></button>
@@ -3190,7 +3190,7 @@ try{ if(!sessionStorage.getItem("idxRedir") && location.pathname==="/" && !locat
 
       <div id="atab-scan" style="display:none">
         <div class="card" id="memberGridCard">
-          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v377</span></h2>
+          <h2 style="margin:0 0 4px">✅ تسجيل حضور المخدومين <span class="muted" style="font-size:10px;font-weight:400">v378</span></h2>
           <p class="muted" style="margin-top:0;font-size:12px">اختار اليوم، وبعدين دوس على الخانة قدام كل اسم (قداس / اجتماع) أو استخدم الاسكانر. دوسة تانية على ✓ بتلغي الحضور.</p>
           <label class="field-label">اليوم</label>
           <input type="date" id="mgDate" />
@@ -17359,6 +17359,7 @@ document.getElementById("btnDedupe").addEventListener("click", ()=>{
           <input type="checkbox" class="dupChk" data-id="${c.id}" style="width:auto" />
           ${avatarHTML(c.name, c.photoUrl)}
           <div class="grow"><div class="item-name">${c.name}</div><div class="item-sub">${c.phone} · ${groupName(c.group)}</div></div>
+          <button type="button" data-dup-edit="${c.id}" title="تعديل بياناته" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:none;cursor:pointer;flex-shrink:0;font-size:15px;background:var(--gold-soft);color:var(--gold)">✏️</button>
         </label>
       `).join("")}
     </div>`;
@@ -17368,6 +17369,10 @@ document.getElementById("btnDedupe").addEventListener("click", ()=>{
   document.getElementById("dupNameSection").style.display = nameGroups.length ? "block":"none";
   document.getElementById("dupNameList").innerHTML = nameGroups.map(g=>renderGroup(g)).join("") || "";
 
+  document.querySelectorAll("#modalDuplicates [data-dup-edit]").forEach(b=>b.addEventListener("click", e=>{
+    e.preventDefault(); e.stopPropagation();
+    window.__dupEditId = b.dataset.dupEdit; openEditModal(b.dataset.dupEdit);
+  }));
   document.querySelectorAll("#modalDuplicates .dupChk").forEach(chk=>{
     chk.addEventListener("change", ()=>{
       if(chk.checked) dupSelected.add(chk.dataset.id); else dupSelected.delete(chk.dataset.id);
@@ -30857,7 +30862,7 @@ function areaReset(){ AREA.poly=[]; AREA.cur=null; AREA.ways=null; AREA.drawing=
   areaRenderList();
 })();
 
-const APP_VERSION = "377"; // shown in the members' install card so we can tell which build is really live
+const APP_VERSION = "378"; // shown in the members' install card so we can tell which build is really live
 // The installable-app manifests are REAL files on the server (manifest.json = servants' app, manifest-member.json =
 // members' "شجرتي" app), picked by the small script in <head>. Chrome on Android will not build an installable app
 // from a manifest generated at runtime (blob: URL) — it only offers a shortcut — so nothing here builds one anymore.
@@ -31099,6 +31104,18 @@ setTimeout(refreshInstallBanner, 1500);
   setTimeout(tick, 5000);
 })();
 
+// بعد تعديل مخدوم من شاشة التكرارات: حدّث اسمه ورقمه في الصف
+new MutationObserver(()=>{
+  if(document.getElementById("modalEdit").classList.contains("show") || !window.__dupEditId) return;
+  const id = window.__dupEditId; window.__dupEditId = null;
+  setTimeout(()=>{ try{
+    const c = contacts.find(x=>x.id===id); if(!c) return;
+    document.querySelectorAll(`#modalDuplicates [data-dup-edit="${id}"]`).forEach(b=>{
+      const row = b.closest("label"); const g = row && row.querySelector(".grow"); if(!g) return;
+      g.innerHTML = `<div class="item-name">${cardEsc(c.name||"")}</div><div class="item-sub">${cardEsc(c.phone||"")} · ${cardEsc(groupName(c.group))}</div>`;
+    });
+  }catch(e){ console.warn(e); } }, 400);
+}).observe(document.getElementById("modalEdit"), {attributes:true, attributeFilter:["class"]});
 // v269: بعد تعديل مخدوم من قايمة الإرسال يرجّع لنفس البطاقة محدّثة
 new MutationObserver(()=>{
   if(document.getElementById("modalEdit").classList.contains("show") || !runEditCtx) return;
